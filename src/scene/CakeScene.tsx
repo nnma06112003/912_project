@@ -10,6 +10,8 @@ import {
 } from '../config/sceneStyles';
 import { CAKE_COMPONENTS } from './cakeRegistry';
 import { ConfettiBurst } from './ConfettiBurst';
+import { CoralReef } from './CoralReef';
+import { WildflowerMeadow } from './WildflowerMeadow';
 
 interface CakeSceneProps {
   litCandles: boolean[];
@@ -123,9 +125,19 @@ export function CakeScene({
         toneMappingExposure: 1.08,
       }}
     >
-      <fog attach="fog" args={[bg.fogColor, 11, 28]} />
+      <fog
+        attach="fog"
+        args={[bg.fogColor, bg.fogRange?.[0] ?? 11, bg.fogRange?.[1] ?? 28]}
+      />
 
       <RoomLighting allExtinguished={allExtinguished} lighting={bg.lighting} />
+
+      {backgroundStyle === 'wildflower-meadow' && (
+        <WildflowerMeadow blowIntensity={blowIntensity} />
+      )}
+      {backgroundStyle === 'coral-reef' && (
+        <CoralReef blowIntensity={blowIntensity} />
+      )}
 
       <CakeComponent key={cakeStyle} litCandles={litCandles} blowIntensity={blowIntensity} />
 

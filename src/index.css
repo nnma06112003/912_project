@@ -58,7 +58,12 @@ button {
 }
 
 .app-shell.light-theme .main-heading {
-  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.55);
+  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.65);
+}
+
+.app-shell.light-theme .subtitle {
+  font-weight: 500;
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.92), 0 0 6px rgba(255, 255, 255, 0.85);
 }
 
 .app-shell.light-theme .pill-btn.active {
@@ -133,6 +138,7 @@ button {
   line-height: 1.5;
   color: var(--hud-subtitle);
   max-width: 420px;
+  text-shadow: 0 1px 12px rgba(4, 24, 38, 0.72), 0 2px 24px rgba(4, 24, 38, 0.55);
   transition: color 0.3s ease;
 }
 
@@ -713,6 +719,10 @@ button {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.bg-option-chip:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .bg-option-chip:hover {

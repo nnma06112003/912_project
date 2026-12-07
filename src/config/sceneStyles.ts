@@ -1,16 +1,6 @@
-export type CakeStyleId =
-  | 'classic-strawberry'
-  | 'floral-buttercream'
-  | 'ocean-whale'
-  | 'midnight-whale';
+export type CakeStyleId = 'floral-buttercream' | 'midnight-whale';
 
-export type BackgroundStyleId =
-  | 'velvet-plum'
-  | 'deep-ocean'
-  | 'starlight-cosmos'
-  | 'botanical-sage'
-  | 'warm-candlelight'
-  | 'blush-daylight';
+export type BackgroundStyleId = 'wildflower-meadow' | 'coral-reef';
 
 export interface CakeStyleOption {
   id: CakeStyleId;
@@ -28,6 +18,7 @@ export interface BackgroundStyleOption {
   swatchGradient: string;
   pageBackground: string;
   fogColor: string;
+  fogRange?: [number, number];
   lighting: {
     ambientColor: string;
     ambientIntensity: [number, number];
@@ -56,242 +47,98 @@ export interface BackgroundStyleOption {
 }
 
 export const DEFAULT_CAKE_STYLE: CakeStyleId = 'midnight-whale';
-export const DEFAULT_BACKGROUND_STYLE: BackgroundStyleId = 'velvet-plum';
+export const DEFAULT_BACKGROUND_STYLE: BackgroundStyleId = 'coral-reef';
 
 export const CAKE_STYLES: readonly CakeStyleOption[] = [
-  {
-    id: 'classic-strawberry',
-    name: 'Strawberry Macaron',
-    subtitle: 'Two-tier sponge, berries & gold plaque',
-    swatches: ['#fff3e4', '#f6b8c4', '#d94862'],
-    recommendedBackground: 'velvet-plum',
-  },
   {
     id: 'floral-buttercream',
     name: 'Floral Buttercream',
     subtitle: 'Piped blossoms on a glass stand',
     swatches: ['#ffeec2', '#e27387', '#adcd8c'],
-    recommendedBackground: 'botanical-sage',
-  },
-  {
-    id: 'ocean-whale',
-    name: 'Ocean Whale',
-    subtitle: 'Sky-blue fondant, whales & sugar pearls',
-    swatches: ['#a9c3e2', '#4a7bb9', '#4eb3c6'],
-    recommendedBackground: 'deep-ocean',
+    recommendedBackground: 'wildflower-meadow',
   },
   {
     id: 'midnight-whale',
     name: 'Midnight Whale',
     subtitle: 'Deep-sea ombre with luminous waves',
     swatches: ['#9db8d8', '#1d4686', '#e6f3fb'],
-    recommendedBackground: 'starlight-cosmos',
+    recommendedBackground: 'coral-reef',
   },
 ] as const;
 
 export const BACKGROUND_STYLES: readonly BackgroundStyleOption[] = [
   {
-    id: 'velvet-plum',
-    name: 'Velvet Plum',
-    subtitle: 'Signature rose-gold candlelight',
-    isLight: false,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #5b2c60, #130b14)',
-    pageBackground: 'radial-gradient(circle at 50% 42%, #29162b 0%, #130b14 68%, #0a050b 100%)',
-    fogColor: '#130b14',
-    lighting: {
-      ambientColor: '#ffdce6',
-      ambientIntensity: [0.34, 0.92],
-      hemisphereSky: '#ffe8ef',
-      hemisphereGround: '#221126',
-      hemisphereIntensity: 0.38,
-      keyColor: '#fff0dc',
-      keyIntensity: [0.62, 1.55],
-      rimColor: '#f7b8c6',
-      rimIntensity: [0.95, 1.8],
-    },
-    atmosphere: {
-      sparkleColor: '#f5d08a',
-      sparkleCount: 48,
-      sparkleOpacity: 0.48,
-      showStars: false,
-    },
-    hud: {
-      headingColor: '#fff6ec',
-      headingAccent: '#f7b8c6',
-      subtitleColor: 'rgba(255, 246, 236, 0.78)',
-      eyebrowBg: 'rgba(255, 224, 232, 0.1)',
-      eyebrowBorder: 'rgba(255, 224, 232, 0.2)',
-      eyebrowText: '#f7b8c6',
-    },
-  },
-  {
-    id: 'deep-ocean',
-    name: 'Deep Ocean',
-    subtitle: 'Bioluminescent sea-blue shimmer',
-    isLight: false,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #2a78be, #071529)',
-    pageBackground: 'radial-gradient(circle at 50% 40%, #143c6b 0%, #091b36 62%, #040b18 100%)',
-    fogColor: '#091b36',
-    lighting: {
-      ambientColor: '#cfe8ff',
-      ambientIntensity: [0.38, 0.95],
-      hemisphereSky: '#dff2ff',
-      hemisphereGround: '#0a1e38',
-      hemisphereIntensity: 0.44,
-      keyColor: '#eef6ff',
-      keyIntensity: [0.68, 1.55],
-      rimColor: '#7ed2ff',
-      rimIntensity: [1.05, 1.85],
-    },
-    atmosphere: {
-      sparkleColor: '#a8ebff',
-      sparkleCount: 58,
-      sparkleOpacity: 0.52,
-      showStars: false,
-    },
-    hud: {
-      headingColor: '#f2f8ff',
-      headingAccent: '#8cd6ff',
-      subtitleColor: 'rgba(226, 241, 255, 0.8)',
-      eyebrowBg: 'rgba(140, 214, 255, 0.12)',
-      eyebrowBorder: 'rgba(140, 214, 255, 0.26)',
-      eyebrowText: '#9ce0ff',
-    },
-  },
-  {
-    id: 'starlight-cosmos',
-    name: 'Starlight Night',
-    subtitle: 'Twinkling indigo cosmos',
-    isLight: false,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #4349a8, #07081a)',
-    pageBackground: 'radial-gradient(circle at 50% 38%, #1e2354 0%, #0b0e26 65%, #040511 100%)',
-    fogColor: '#0b0e26',
-    lighting: {
-      ambientColor: '#dce2ff',
-      ambientIntensity: [0.36, 0.92],
-      hemisphereSky: '#e8ecff',
-      hemisphereGround: '#101433',
-      hemisphereIntensity: 0.4,
-      keyColor: '#fff6e8',
-      keyIntensity: [0.65, 1.55],
-      rimColor: '#9eb2ff',
-      rimIntensity: [1.05, 1.85],
-    },
-    atmosphere: {
-      sparkleColor: '#e6ecff',
-      sparkleCount: 44,
-      sparkleOpacity: 0.46,
-      showStars: true,
-    },
-    hud: {
-      headingColor: '#f5f6ff',
-      headingAccent: '#b8c6ff',
-      subtitleColor: 'rgba(232, 236, 255, 0.8)',
-      eyebrowBg: 'rgba(184, 198, 255, 0.12)',
-      eyebrowBorder: 'rgba(184, 198, 255, 0.25)',
-      eyebrowText: '#c4d0ff',
-    },
-  },
-  {
-    id: 'botanical-sage',
-    name: 'Botanical Sage',
-    subtitle: 'Emerald evening & golden fireflies',
-    isLight: false,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #347861, #081713)',
-    pageBackground: 'radial-gradient(circle at 50% 42%, #1a4035 0%, #0c211b 65%, #050f0c 100%)',
-    fogColor: '#0c211b',
-    lighting: {
-      ambientColor: '#e8f5e3',
-      ambientIntensity: [0.38, 0.95],
-      hemisphereSky: '#f5fae8',
-      hemisphereGround: '#0d2119',
-      hemisphereIntensity: 0.44,
-      keyColor: '#fff5e0',
-      keyIntensity: [0.68, 1.58],
-      rimColor: '#b8df9e',
-      rimIntensity: [0.95, 1.78],
-    },
-    atmosphere: {
-      sparkleColor: '#efe8a8',
-      sparkleCount: 46,
-      sparkleOpacity: 0.48,
-      showStars: false,
-    },
-    hud: {
-      headingColor: '#f4faee',
-      headingAccent: '#c4e3a8',
-      subtitleColor: 'rgba(236, 248, 230, 0.8)',
-      eyebrowBg: 'rgba(196, 227, 168, 0.12)',
-      eyebrowBorder: 'rgba(196, 227, 168, 0.25)',
-      eyebrowText: '#cbe8b0',
-    },
-  },
-  {
-    id: 'warm-candlelight',
-    name: 'Warm Hearth',
-    subtitle: 'Cozy amber & honey ember glow',
-    isLight: false,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #924926, #160905)',
-    pageBackground: 'radial-gradient(circle at 50% 42%, #3d1f12 0%, #1c0d07 65%, #0b0503 100%)',
-    fogColor: '#1c0d07',
-    lighting: {
-      ambientColor: '#ffe0c2',
-      ambientIntensity: [0.34, 0.92],
-      hemisphereSky: '#ffe8d1',
-      hemisphereGround: '#241008',
-      hemisphereIntensity: 0.4,
-      keyColor: '#ffe7c4',
-      keyIntensity: [0.66, 1.58],
-      rimColor: '#ffba7a',
-      rimIntensity: [1.0, 1.8],
-    },
-    atmosphere: {
-      sparkleColor: '#ffc978',
-      sparkleCount: 52,
-      sparkleOpacity: 0.54,
-      showStars: false,
-    },
-    hud: {
-      headingColor: '#fff6ec',
-      headingAccent: '#f5c284',
-      subtitleColor: 'rgba(255, 240, 224, 0.8)',
-      eyebrowBg: 'rgba(245, 194, 132, 0.12)',
-      eyebrowBorder: 'rgba(245, 194, 132, 0.25)',
-      eyebrowText: '#f5c88e',
-    },
-  },
-  {
-    id: 'blush-daylight',
-    name: 'Sunlit Blush',
-    subtitle: 'Airy champagne & pastel rose studio',
+    id: 'wildflower-meadow',
+    name: 'Wildflower Meadow',
+    subtitle: 'Sunlit poppies, lupines & flowing breeze',
     isLight: true,
-    swatchGradient: 'radial-gradient(circle at 35% 30%, #fff4ec, #d8b5b9)',
-    pageBackground: 'radial-gradient(circle at 50% 40%, #f8ebe4 0%, #e7cfc9 64%, #cfb0ac 100%)',
-    fogColor: '#e7cfc9',
+    swatchGradient:
+      'radial-gradient(circle at 30% 28%, #c7e681 0%, #7d86dc 46%, #f97316 80%, #3d6b22 100%)',
+    pageBackground:
+      'linear-gradient(180deg, #b5dcf7 0%, #d8ecfa 28%, #eef4db 54%, #82b84a 78%, #4b7a28 100%)',
+    fogColor: '#d9ebd3',
+    fogRange: [15, 36],
     lighting: {
-      ambientColor: '#fff6f2',
-      ambientIntensity: [0.55, 0.98],
-      hemisphereSky: '#ffffff',
-      hemisphereGround: '#d4b2ad',
-      hemisphereIntensity: 0.58,
-      keyColor: '#fff8ee',
-      keyIntensity: [0.88, 1.5],
-      rimColor: '#f29eb3',
-      rimIntensity: [0.85, 1.45],
+      ambientColor: '#f7fbe8',
+      ambientIntensity: [0.62, 0.98],
+      hemisphereSky: '#e8f4ff',
+      hemisphereGround: '#598834',
+      hemisphereIntensity: 0.68,
+      keyColor: '#fff7df',
+      keyIntensity: [1.05, 1.52],
+      rimColor: '#ffe2a6',
+      rimIntensity: [0.75, 1.32],
     },
     atmosphere: {
-      sparkleColor: '#fff8eb',
-      sparkleCount: 36,
-      sparkleOpacity: 0.65,
+      sparkleColor: '#fff7c2',
+      sparkleCount: 24,
+      sparkleOpacity: 0.42,
       showStars: false,
     },
     hud: {
-      headingColor: '#321824',
-      headingAccent: '#b84463',
-      subtitleColor: 'rgba(50, 24, 36, 0.78)',
-      eyebrowBg: 'rgba(50, 24, 36, 0.08)',
-      eyebrowBorder: 'rgba(50, 24, 36, 0.18)',
-      eyebrowText: '#7d2e45',
+      headingColor: '#192e1a',
+      headingAccent: '#d45815',
+      subtitleColor: 'rgba(24, 46, 26, 0.84)',
+      eyebrowBg: 'rgba(255, 255, 255, 0.56)',
+      eyebrowBorder: 'rgba(34, 68, 30, 0.24)',
+      eyebrowText: '#234721',
+    },
+  },
+  {
+    id: 'coral-reef',
+    name: 'Coral Reef',
+    subtitle: 'Sunlit ocean caustics, corals & reef fish',
+    isLight: false,
+    swatchGradient:
+      'radial-gradient(circle at 35% 25%, #7ce8f5 0%, #0d94b8 48%, #fb7185 80%, #063952 100%)',
+    pageBackground:
+      'linear-gradient(180deg, #43b5d6 0%, #107b9e 35%, #074663 72%, #052b3f 100%)',
+    fogColor: '#0c7896',
+    fogRange: [11, 31],
+    lighting: {
+      ambientColor: '#bceeff',
+      ambientIntensity: [0.54, 0.96],
+      hemisphereSky: '#aef2ff',
+      hemisphereGround: '#246670',
+      hemisphereIntensity: 0.64,
+      keyColor: '#e9fbff',
+      keyIntensity: [0.95, 1.5],
+      rimColor: '#ff9c7a',
+      rimIntensity: [0.85, 1.48],
+    },
+    atmosphere: {
+      sparkleColor: '#cffafe',
+      sparkleCount: 34,
+      sparkleOpacity: 0.46,
+      showStars: false,
+    },
+    hud: {
+      headingColor: '#f4fcff',
+      headingAccent: '#ff9e7d',
+      subtitleColor: 'rgba(232, 250, 255, 0.88)',
+      eyebrowBg: 'rgba(5, 42, 62, 0.52)',
+      eyebrowBorder: 'rgba(154, 236, 255, 0.34)',
+      eyebrowText: '#b5f3ff',
     },
   },
 ] as const;

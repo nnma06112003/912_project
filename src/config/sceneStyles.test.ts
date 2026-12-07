@@ -11,11 +11,14 @@ import {
 } from './sceneStyles';
 
 describe('sceneStyles', () => {
-  it('defines unique cake styles with valid recommended backgrounds', () => {
+  it('keeps only Floral Buttercream and Midnight Whale cake styles', () => {
     const ids = CAKE_STYLES.map((c) => c.id);
-    expect(new Set(ids).size).toBe(CAKE_STYLES.length);
-    expect(CAKE_STYLES).toHaveLength(4);
+    expect(ids).toEqual(['floral-buttercream', 'midnight-whale']);
     expect(isCakeStyleId(DEFAULT_CAKE_STYLE)).toBe(true);
+
+    for (const removedId of ['classic-strawberry', 'ocean-whale']) {
+      expect(isCakeStyleId(removedId)).toBe(false);
+    }
 
     for (const cake of CAKE_STYLES) {
       expect(isBackgroundStyleId(cake.recommendedBackground)).toBe(true);
@@ -23,16 +26,29 @@ describe('sceneStyles', () => {
     }
   });
 
-  it('defines unique background styles with valid lighting intensities', () => {
+  it('keeps only Wildflower Meadow and Coral Reef background styles', () => {
     const ids = BACKGROUND_STYLES.map((b) => b.id);
-    expect(new Set(ids).size).toBe(BACKGROUND_STYLES.length);
-    expect(BACKGROUND_STYLES.length).toBeGreaterThanOrEqual(5);
+    expect(ids).toEqual(['wildflower-meadow', 'coral-reef']);
     expect(isBackgroundStyleId(DEFAULT_BACKGROUND_STYLE)).toBe(true);
+
+    for (const removedId of [
+      'velvet-plum',
+      'deep-ocean',
+      'starlight-cosmos',
+      'botanical-sage',
+      'warm-candlelight',
+      'blush-daylight',
+    ]) {
+      expect(isBackgroundStyleId(removedId)).toBe(false);
+    }
 
     for (const bg of BACKGROUND_STYLES) {
       expect(bg.lighting.ambientIntensity[1]).toBeGreaterThan(bg.lighting.ambientIntensity[0]);
       expect(bg.lighting.keyIntensity[1]).toBeGreaterThan(bg.lighting.keyIntensity[0]);
       expect(bg.lighting.rimIntensity[1]).toBeGreaterThan(bg.lighting.rimIntensity[0]);
+      if (bg.fogRange) {
+        expect(bg.fogRange[1]).toBeGreaterThan(bg.fogRange[0]);
+      }
       expect(getBackgroundStyleById(bg.id)).toEqual(bg);
     }
   });
