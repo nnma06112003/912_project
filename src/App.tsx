@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Camera,
   CameraOff,
@@ -12,13 +12,44 @@ import {
   VolumeX,
   Wind,
 } from 'lucide-react';
-import { birthdayAudio } from './audio/birthdayAudio';
+import { BirthdayAudioPlayer } from './components/BirthdayAudioPlayer';
 import { BirthdayLetterModal } from './components/BirthdayLetterModal';
+import { StyleSwitcher } from './components/StyleSwitcher';
 import { WebcamPip } from './components/WebcamPip';
 import { birthdayConfig } from './config/birthdayConfig';
+import {
+  DEFAULT_BACKGROUND_STYLE,
+  DEFAULT_CAKE_STYLE,
+  getBackgroundStyleById,
+  isBackgroundStyleId,
+  isCakeStyleId,
+  type BackgroundStyleId,
+  type CakeStyleId,
+} from './config/sceneStyles';
 import { useBlowDetector } from './cv/useBlowDetector';
 import { CakeScene } from './scene/CakeScene';
 import { buildExtinguishOrder, computeLitCandles } from './scene/candleState';
+
+const CAKE_STYLE_STORAGE_KEY = 'birthday-cake:cake-style';
+const BG_STYLE_STORAGE_KEY = 'birthday-cake:bg-style';
+
+function readStoredCakeStyle(): CakeStyleId {
+  try {
+    const saved = window.localStorage.getItem(CAKE_STYLE_STORAGE_KEY);
+    return isCakeStyleId(saved) ? saved : DEFAULT_CAKE_STYLE;
+  } catch {
+    return DEFAULT_CAKE_STYLE;
+  }
+}
+
+function readStoredBackgroundStyle(): BackgroundStyleId {
+  try {
+    const saved = window.localStorage.getItem(BG_STYLE_STORAGE_KEY);
+    return isBackgroundStyleId(saved) ? saved : DEFAULT_BACKGROUND_STYLE;
+  } catch {
+    return DEFAULT_BACKGROUND_STYLE;
+  }
+}
 
 export function App() {
   const candleCount = Math.max(1, birthdayConfig.candleCount);
@@ -31,6 +62,13 @@ export function App() {
   const [isManualBlowing, setIsManualBlowing] = useState(false);
   const [muted, setMuted] = useState(!birthdayConfig.audio.enabledByDefault);
   const [letterOpen, setLetterOpen] = useState(false);
+  const [cakeStyle, setCakeStyle] = useState<CakeStyleId>(readStoredCakeStyle);
+  const [backgroundStyle, setBackgroundStyle] = useState<BackgroundStyleId>(
+    readStoredBackgroundStyle
+  );
+  const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+
+  const activeBg = getBackgroundStyleById(backgroundStyle);
 
   const blowProgressRef = useRef(0);
   const litCandlesRef = useRef<boolean[]>(litCandles);
@@ -46,10 +84,22 @@ export function App() {
     ? 0
     : Math.max(detector.blowIntensity, isManualBlowing ? 0.92 : 0);
 
-  // Sync audio mute state
+  // Persist selected cake & background styles
   useEffect(() => {
-    birthdayAudio.setMuted(muted);
-  }, [muted]);
+    try {
+      window.localStorage.setItem(CAKE_STYLE_STORAGE_KEY, cakeStyle);
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  }, [cakeStyle]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BG_STYLE_STORAGE_KEY, backgroundStyle);
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  }, [backgroundStyle]);
 
   // Keyboard fallback: Hold Space to blow
   useEffect(() => {
@@ -58,7 +108,6 @@ export function App() {
         const target = e.target as HTMLElement | null;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
         e.preventDefault();
-        birthdayAudio.unlock();
         setIsManualBlowing(true);
       }
     };
@@ -110,11 +159,8 @@ export function App() {
           if (newlyExtinguished > 0) {
             litCandlesRef.current = nextLit;
             setLitCandles(nextLit);
-            birthdayAudio.playCandleOutSound();
-
             if (nextLit.every((v) => !v)) {
               celebratedRef.current = true;
-              birthdayAudio.playBirthdayMelody();
               if (letterTimerRef.current !== null) {
                 window.clearTimeout(letterTimerRef.current);
               }
@@ -138,14 +184,10 @@ export function App() {
       if (letterTimerRef.current !== null) {
         window.clearTimeout(letterTimerRef.current);
       }
-      birthdayAudio.stopMelody();
     };
   }, []);
 
   const handleRelight = useCallback(() => {
-    birthdayAudio.unlock();
-    birthdayAudio.stopMelody();
-    birthdayAudio.playRelightSound();
     if (letterTimerRef.current !== null) {
       window.clearTimeout(letterTimerRef.current);
       letterTimerRef.current = null;
@@ -160,7 +202,6 @@ export function App() {
   }, [candleCount]);
 
   const handleToggleCamera = () => {
-    birthdayAudio.unlock();
     if (detector.cameraStatus === 'ready' || detector.cameraStatus === 'initializing') {
       detector.disableCamera();
     } else {
@@ -169,25 +210,38 @@ export function App() {
   };
 
   const handleToggleMic = () => {
-    birthdayAudio.unlock();
     void detector.toggleMicAssist();
   };
 
   const handleToggleMute = () => {
-    birthdayAudio.unlock();
     setMuted((m) => !m);
   };
 
   const progressPct = Math.round((allExtinguished ? 1 : blowProgress) * 100);
 
+  const shellStyle = {
+    background: activeBg.pageBackground,
+    '--hud-heading': activeBg.hud.headingColor,
+    '--hud-heading-accent': activeBg.hud.headingAccent,
+    '--hud-subtitle': activeBg.hud.subtitleColor,
+    '--hud-eyebrow-bg': activeBg.hud.eyebrowBg,
+    '--hud-eyebrow-border': activeBg.hud.eyebrowBorder,
+    '--hud-eyebrow-text': activeBg.hud.eyebrowText,
+  } as CSSProperties;
+
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${activeBg.isLight ? 'light-theme' : ''}`}
+      style={shellStyle}
+    >
       {/* 3D Interactive Scene */}
       <div className="canvas-layer">
         <CakeScene
           litCandles={litCandles}
           blowIntensity={effectiveIntensity}
           allExtinguished={allExtinguished}
+          cakeStyle={cakeStyle}
+          backgroundStyle={backgroundStyle}
         />
       </div>
 
@@ -205,6 +259,16 @@ export function App() {
         </div>
 
         <div className="controls-cluster">
+          <StyleSwitcher
+            open={styleMenuOpen}
+            onToggle={() => setStyleMenuOpen((open) => !open)}
+            onClose={() => setStyleMenuOpen(false)}
+            cakeStyle={cakeStyle}
+            onSelectCakeStyle={setCakeStyle}
+            backgroundStyle={backgroundStyle}
+            onSelectBackgroundStyle={setBackgroundStyle}
+          />
+
           <button
             type="button"
             className={`pill-btn ${detector.cameraStatus === 'ready' ? 'active' : ''}`}
@@ -282,7 +346,6 @@ export function App() {
                 type="button"
                 className={`hold-blow-btn ${isManualBlowing ? 'blowing' : ''}`}
                 onPointerDown={() => {
-                  birthdayAudio.unlock();
                   setIsManualBlowing(true);
                 }}
                 onPointerUp={() => setIsManualBlowing(false)}
@@ -305,6 +368,7 @@ export function App() {
           </div>
         </div>
 
+        <BirthdayAudioPlayer muted={muted} />
         <WebcamPip detector={detector} />
       </footer>
 

@@ -21,7 +21,6 @@ export interface BirthdayConfig {
   };
   audio: {
     enabledByDefault: boolean;
-    masterVolume: number;
   };
   cv: {
     /** Normalized score [0..1] above which a frame counts as blowing */
@@ -58,7 +57,6 @@ export const birthdayConfig: BirthdayConfig = {
   },
   audio: {
     enabledByDefault: true,
-    masterVolume: 0.32,
   },
   cv: {
     blowThreshold: 0.42,
