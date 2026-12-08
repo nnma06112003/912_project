@@ -12,6 +12,7 @@ import {
 
 interface WildflowerMeadowProps {
   blowIntensity: number;
+  mobile?: boolean;
 }
 
 interface GeometryPart {
@@ -428,22 +429,19 @@ function createPoppyGeometry(): THREE.BufferGeometry {
 }
 
 function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.ShaderMaterial {
-  const uniforms = THREE.UniformsUtils.merge([
-    THREE.UniformsLib.fog,
-    {
-      uTime: { value: 0 },
-      uWindDir: { value: new THREE.Vector2(MEADOW_WIND_DIR[0], MEADOW_WIND_DIR[1]) },
-      uBlowBoost: { value: 0 },
-      uSwayStrength: { value: swayStrength },
-      uIsFlower: { value: isFlower ? 1.0 : 0.0 },
-      uSunDir: { value: new THREE.Vector3(0.42, 0.78, 0.46).normalize() },
-    },
-  ]);
+  const uniforms = {
+    uTime: { value: 0 },
+    uWindDir: { value: new THREE.Vector2(MEADOW_WIND_DIR[0], MEADOW_WIND_DIR[1]) },
+    uBlowBoost: { value: 0 },
+    uSwayStrength: { value: swayStrength },
+    uIsFlower: { value: isFlower ? 1.0 : 0.0 },
+    uSunDir: { value: new THREE.Vector3(0.42, 0.78, 0.46).normalize() },
+  };
 
   return new THREE.ShaderMaterial({
     uniforms,
     side: THREE.DoubleSide,
-    fog: true,
+    fog: false,
     vertexShader: /* glsl */ `
       attribute float aBend;
       attribute float aPart;
@@ -462,8 +460,6 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
       varying float vPart;
       varying float vTip;
       varying float vShade;
-
-      #include <fog_pars_vertex>
 
       void main() {
         vec4 worldBase = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -502,8 +498,6 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
         float shadeA = sin(worldBase.x * 0.35 + worldBase.z * 0.21) * sin(worldBase.x * 0.17 - worldBase.z * 0.41);
         float shadeB = sin(worldBase.x * 0.83 - worldBase.z * 0.57 + aPhase) * 0.5 + 0.5;
         vShade = 0.64 + 0.36 * smoothstep(-0.5, 0.5, shadeA) - 0.1 * shadeB;
-
-        #include <fog_vertex>
       }
     `,
     fragmentShader: /* glsl */ `
@@ -516,8 +510,6 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
       varying float vPart;
       varying float vTip;
       varying float vShade;
-
-      #include <fog_pars_fragment>
 
       void main() {
         vec3 n = normalize(vWorldNormal);
@@ -552,7 +544,6 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
 
         gl_FragColor = vec4(litColor, 1.0);
 
-        #include <fog_fragment>
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -619,7 +610,7 @@ function MeadowTerrain() {
 
   return (
     <mesh geometry={geometry} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.95} metalness={0.0} />
+      <meshStandardMaterial vertexColors fog={false} roughness={0.95} metalness={0.0} />
     </mesh>
   );
 }
@@ -833,13 +824,19 @@ interface PetalParticle {
 }
 
 /** Fluttering wind-borne petals and sunlit pollen drifting across the field. */
-function WindParticles({ blowIntensity }: { blowIntensity: number }) {
+function WindParticles({
+  blowIntensity,
+  mobile = false,
+}: {
+  blowIntensity: number;
+  mobile?: boolean;
+}) {
   const petalsRef = useRef<THREE.InstancedMesh>(null);
   const pollenRef = useRef<THREE.Points>(null);
   const blowRef = useRef(0);
 
-  const petalCount = 220;
-  const pollenCount = 200;
+  const petalCount = mobile ? 110 : 220;
+  const pollenCount = mobile ? 100 : 200;
   const windX = MEADOW_WIND_DIR[0];
   const windZ = MEADOW_WIND_DIR[1];
   const crossX = -windZ;
@@ -911,7 +908,7 @@ function WindParticles({ blowIntensity }: { blowIntensity: number }) {
       pollenGeo: polGeo,
       pollenParticles: polList,
     };
-  }, [crossX, crossZ, windX, windZ]);
+  }, [crossX, crossZ, petalCount, pollenCount, windX, windZ]);
 
   useEffect(() => {
     const mesh = petalsRef.current;
@@ -1008,8 +1005,11 @@ function WindParticles({ blowIntensity }: { blowIntensity: number }) {
   );
 }
 
-export function WildflowerMeadow({ blowIntensity }: WildflowerMeadowProps) {
-  const layout = useMemo(() => generateMeadowLayout(9122026), []);
+export function WildflowerMeadow({ blowIntensity, mobile = false }: WildflowerMeadowProps) {
+  const layout = useMemo(
+    () => generateMeadowLayout(9122026, { densityScale: mobile ? 0.45 : 1 }),
+    [mobile]
+  );
 
   const grassRef = useRef<THREE.InstancedMesh>(null);
   const shrubRef = useRef<THREE.InstancedMesh>(null);
@@ -1160,7 +1160,7 @@ export function WildflowerMeadow({ blowIntensity }: WildflowerMeadowProps) {
       />
 
       <WindRibbons blowIntensity={blowIntensity} />
-      <WindParticles blowIntensity={blowIntensity} />
+      <WindParticles blowIntensity={blowIntensity} mobile={mobile} />
     </group>
   );
 }

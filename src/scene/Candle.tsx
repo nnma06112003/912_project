@@ -8,6 +8,7 @@ interface CandleProps {
   lit: boolean;
   blowIntensity: number;
   index: number;
+  mobile?: boolean;
 }
 
 const FLAME_VERTEX_SHADER = `
@@ -60,7 +61,7 @@ const FLAME_FRAGMENT_SHADER = `
 
 const SMOKE_COUNT = 8;
 
-export function Candle({ position, color, lit, blowIntensity, index }: CandleProps) {
+export function Candle({ position, color, lit, blowIntensity, index, mobile = false }: CandleProps) {
   const flameGroupRef = useRef<THREE.Group>(null);
   const lightRef = useRef<THREE.PointLight>(null);
   const haloRef = useRef<THREE.Mesh>(null);
@@ -185,13 +186,13 @@ export function Candle({ position, color, lit, blowIntensity, index }: CandlePro
   return (
     <group position={position}>
       {/* Gold candle holder cup */}
-      <mesh position={[0, 0.02, 0]} castShadow>
+      <mesh position={[0, 0.02, 0]} castShadow={!mobile}>
         <cylinderGeometry args={[0.055, 0.065, 0.04, 16]} />
         <meshStandardMaterial color="#e8be6b" roughness={0.28} metalness={0.75} />
       </mesh>
 
       {/* Wax body */}
-      <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.25, 0]} castShadow={!mobile} receiveShadow>
         <cylinderGeometry args={[0.042, 0.046, 0.44, 20]} />
         <meshStandardMaterial map={stripeTexture} roughness={0.42} metalness={0.02} />
       </mesh>

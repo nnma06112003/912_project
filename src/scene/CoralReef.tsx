@@ -14,6 +14,7 @@ import { createSeededRandom } from './wildflowerMeadowLayout';
 
 interface CoralReefProps {
   blowIntensity: number;
+  mobile?: boolean;
 }
 
 interface GeomBuffers {
@@ -873,10 +874,16 @@ function ReefFishSchool({ fishSpecs }: { fishSpecs: ReturnType<typeof generateCo
 }
 
 /** Shimmering underwater bubbles rising toward the sunlit ocean surface. */
-function RisingBubbles({ blowIntensity }: { blowIntensity: number }) {
+function RisingBubbles({
+  blowIntensity,
+  mobile = false,
+}: {
+  blowIntensity: number;
+  mobile?: boolean;
+}) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const blowRef = useRef(0);
-  const bubbleCount = 210;
+  const bubbleCount = mobile ? 110 : 210;
 
   const { geometry, material, bubbles } = useMemo(() => {
     const rng = createSeededRandom(55123);
@@ -902,7 +909,7 @@ function RisingBubbles({ blowIntensity }: { blowIntensity: number }) {
     });
 
     return { geometry: geom, material: mat, bubbles: list };
-  }, []);
+  }, [bubbleCount]);
 
   useEffect(
     () => () => {
@@ -974,8 +981,11 @@ function applyCoralMatrices(mesh: THREE.InstancedMesh | null, items: CoralPlacem
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-export function CoralReef({ blowIntensity }: CoralReefProps) {
-  const layout = useMemo(() => generateCoralReefLayout(20260912), []);
+export function CoralReef({ blowIntensity, mobile = false }: CoralReefProps) {
+  const layout = useMemo(
+    () => generateCoralReefLayout(20260912, { densityScale: mobile ? 0.55 : 1 }),
+    [mobile]
+  );
 
   const staghornRef = useRef<THREE.InstancedMesh>(null);
   const cauliflowerRef = useRef<THREE.InstancedMesh>(null);
@@ -1102,7 +1112,7 @@ export function CoralReef({ blowIntensity }: CoralReefProps) {
       />
 
       <ReefFishSchool fishSpecs={layout.fish} />
-      <RisingBubbles blowIntensity={blowIntensity} />
+      <RisingBubbles blowIntensity={blowIntensity} mobile={mobile} />
     </group>
   );
 }

@@ -1,4 +1,4 @@
-import { Camera, CameraOff, Loader2, Sparkles } from 'lucide-react';
+import { Camera, CameraOff, Loader2, Sparkles, X } from 'lucide-react';
 import type { BlowDetectorState } from '../cv/useBlowDetector';
 
 interface WebcamPipProps {
@@ -36,11 +36,18 @@ export function WebcamPip({ detector }: WebcamPipProps) {
     }
   }
 
+  const isErrorState = cameraStatus === 'permission-denied' || cameraStatus === 'error';
+
   return (
-    <div className={`pip-wrapper ${isBlowing && cameraStatus === 'ready' ? 'blowing-active' : ''}`}>
+    <div
+      className={`pip-wrapper ${cameraStatus === 'idle' ? 'pip-idle' : ''} ${
+        isErrorState ? 'pip-error' : ''
+      } ${isBlowing && cameraStatus === 'ready' ? 'blowing-active' : ''}`}
+    >
       <div className="pip-video-box">
         <video
           ref={videoRef}
+          autoPlay
           playsInline
           muted
           className="pip-video"
@@ -71,6 +78,14 @@ export function WebcamPip({ detector }: WebcamPipProps) {
 
         {(cameraStatus === 'permission-denied' || cameraStatus === 'error') && (
           <div className="pip-placeholder">
+            <button
+              type="button"
+              className="pip-dismiss-btn"
+              onClick={disableCamera}
+              aria-label="Dismiss camera message"
+            >
+              <X size={12} />
+            </button>
             <CameraOff size={20} color="#f7b8c6" />
             <span style={{ fontSize: '11px', lineHeight: 1.35 }}>
               {errorMessage ?? 'Camera unavailable'}

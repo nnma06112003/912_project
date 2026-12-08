@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { CakeSlice, Check, Palette, Sparkles, X } from 'lucide-react';
 import {
   BACKGROUND_STYLES,
@@ -28,6 +28,7 @@ export function StyleSwitcher({
   backgroundStyle,
   onSelectBackgroundStyle,
 }: StyleSwitcherProps) {
+  const anchorRef = useRef<HTMLDivElement>(null);
   const activeCake = getCakeStyleById(cakeStyle);
   const activeBg = getBackgroundStyleById(backgroundStyle);
 
@@ -38,15 +39,24 @@ export function StyleSwitcher({
         onClose();
       }
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [open, onClose]);
 
   const recommendedBg = activeCake.recommendedBackground;
   const isAlreadyMatched = backgroundStyle === recommendedBg;
 
   return (
-    <div className="style-switcher-anchor">
+    <div ref={anchorRef} className="style-switcher-anchor">
       <button
         type="button"
         className={`pill-btn ${open ? 'active' : ''}`}
@@ -55,7 +65,8 @@ export function StyleSwitcher({
         aria-controls="style-switcher-panel"
       >
         <Palette size={15} />
-        <span>Cake & Scene</span>
+        <span className="label-desktop">Cake & Scene</span>
+        <span className="label-mobile">Style</span>
         <span className="btn-swatch-pair" aria-hidden="true">
           <span
             className="btn-swatch-dot"

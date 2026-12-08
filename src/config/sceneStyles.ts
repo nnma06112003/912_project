@@ -17,7 +17,7 @@ export interface BackgroundStyleOption {
   isLight: boolean;
   swatchGradient: string;
   pageBackground: string;
-  fogColor: string;
+  fogColor?: string;
   fogRange?: [number, number];
   lighting: {
     ambientColor: string;
@@ -76,8 +76,6 @@ export const BACKGROUND_STYLES: readonly BackgroundStyleOption[] = [
       'radial-gradient(circle at 30% 28%, #c7e681 0%, #7d86dc 46%, #f97316 80%, #3d6b22 100%)',
     pageBackground:
       'linear-gradient(180deg, #b5dcf7 0%, #d8ecfa 28%, #eef4db 54%, #82b84a 78%, #4b7a28 100%)',
-    fogColor: '#d9ebd3',
-    fogRange: [15, 36],
     lighting: {
       ambientColor: '#f7fbe8',
       ambientIntensity: [0.62, 0.98],

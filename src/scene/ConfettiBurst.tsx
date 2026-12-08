@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 interface ConfettiBurstProps {
   active: boolean;
+  mobile?: boolean;
 }
 
 interface ParticleState {
@@ -15,15 +16,17 @@ interface ParticleState {
   color: THREE.Color;
 }
 
-const CONFETTI_COUNT = 220;
+const DESKTOP_CONFETTI_COUNT = 220;
+const MOBILE_CONFETTI_COUNT = 120;
 const CONFETTI_COLORS = ['#f7b8c6', '#f2ca7d', '#fff3e4', '#cdb4db', '#a0e7e5', '#ff8fab'];
 
-export function ConfettiBurst({ active }: ConfettiBurstProps) {
+export function ConfettiBurst({ active, mobile = false }: ConfettiBurstProps) {
+  const confettiCount = mobile ? MOBILE_CONFETTI_COUNT : DESKTOP_CONFETTI_COUNT;
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   const particles = useMemo<ParticleState[]>(() => {
-    return Array.from({ length: CONFETTI_COUNT }, (_, i) => {
+    return Array.from({ length: confettiCount }, (_, i) => {
       const angle = Math.random() * Math.PI * 2;
       const speed = 1.4 + Math.random() * 3.1;
       return {
@@ -47,7 +50,7 @@ export function ConfettiBurst({ active }: ConfettiBurstProps) {
         color: new THREE.Color(CONFETTI_COLORS[i % CONFETTI_COLORS.length]),
       };
     });
-  }, []);
+  }, [confettiCount]);
 
   useEffect(() => {
     if (!active || !meshRef.current) return;
@@ -76,7 +79,7 @@ export function ConfettiBurst({ active }: ConfettiBurstProps) {
     if (!mesh || !active) return;
 
     const dt = Math.min(delta, 0.05);
-    for (let i = 0; i < CONFETTI_COUNT; i++) {
+    for (let i = 0; i < confettiCount; i++) {
       const p = particles[i];
       p.vel.y -= 3.8 * dt;
       p.vel.multiplyScalar(1 - 0.85 * dt);
@@ -104,7 +107,7 @@ export function ConfettiBurst({ active }: ConfettiBurstProps) {
   if (!active) return null;
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, CONFETTI_COUNT]} frustumCulled={false}>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, confettiCount]} frustumCulled={false}>
       <planeGeometry args={[0.09, 0.14]} />
       <meshStandardMaterial
         roughness={0.35}

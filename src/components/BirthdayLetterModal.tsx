@@ -49,7 +49,7 @@ export function BirthdayLetterModal({ open, onClose, onRelight }: BirthdayLetter
             <div className="letter-signature">{birthdayConfig.senderName}</div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div className="letter-actions">
             <button type="button" className="pill-btn" onClick={onRelight}>
               <RotateCcw size={14} />
               <span>Relight Cake</span>

@@ -6,6 +6,7 @@ import { Candle } from './Candle';
 interface BirthdayCakeProps {
   litCandles: boolean[];
   blowIntensity: number;
+  mobile?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -48,6 +49,7 @@ function drawWhale(
   angle: number,
   flip: boolean,
   rnd: () => number,
+  spotCount = 1500,
 ) {
   const k = len / 2;
   ctx.save();
@@ -111,7 +113,7 @@ function drawWhale(
   ctx.moveTo(-0.6, -0.04);
   ctx.bezierCurveTo(-0.2, -0.05, 0.4, -0.12, 0.9, 0.0);
   ctx.stroke();
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < spotCount; i++) {
     const x = -1 + 2 * rnd();
     const y = (rnd() - 0.45) * 0.6;
     const r = 0.0018 + rnd() * 0.0042;
@@ -226,12 +228,16 @@ function drawFish(ctx: CanvasRenderingContext2D, x: number, y: number, l: number
 /* -------------------------------------------------------------------------- */
 
 /** Top of the cake: airbrushed ombre + two whales, jellyfish, fish, sparkles. */
-function paintTopTexture(): THREE.CanvasTexture {
-  const SIZE = 1536;
-  const S = SIZE / 2;
+function paintTopTexture(mobile: boolean): THREE.CanvasTexture {
+  const LOGICAL_SIZE = 1536;
+  const SIZE = mobile ? 1024 : LOGICAL_SIZE;
+  const S = LOGICAL_SIZE / 2;
   const { canvas, ctx } = makeCanvas(SIZE, SIZE);
   const rnd = mulberry32(7);
   if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  const texScale = SIZE / LOGICAL_SIZE;
+  ctx.scale(texScale, texScale);
 
   // Airbrushed ombre – dark navy centre → soft pale blue rim
   const bg = ctx.createRadialGradient(S, S * 0.98, 0, S, S, S);
@@ -241,10 +247,11 @@ function paintTopTexture(): THREE.CanvasTexture {
   bg.addColorStop(0.88, '#88a9d0');
   bg.addColorStop(1, '#9db8d8');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
 
   // Airbrush grain
-  for (let i = 0; i < 9000; i++) {
+  const grainCount = mobile ? 3600 : 9000;
+  for (let i = 0; i < grainCount; i++) {
     const a = rnd() * Math.PI * 2;
     const d = Math.sqrt(rnd()) * S;
     ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(20,50,110,0.03)';
@@ -267,10 +274,11 @@ function paintTopTexture(): THREE.CanvasTexture {
   }
 
   // Whales
+  const whaleSpots = mobile ? 600 : 1500;
   const [w1x, w1y] = P(0.12, -0.26);
-  drawWhale(ctx, w1x, w1y, S * 1.02, 0.5, false, rnd);
+  drawWhale(ctx, w1x, w1y, S * 1.02, 0.5, false, rnd, whaleSpots);
   const [w2x, w2y] = P(-0.15, 0.26);
-  drawWhale(ctx, w2x, w2y, S * 1.0, -2.65, true, rnd);
+  drawWhale(ctx, w2x, w2y, S * 1.0, -2.65, true, rnd, whaleSpots);
 
   // Jellyfish
   const [j1x, j1y] = P(0.36, -0.72);
@@ -309,17 +317,21 @@ function paintTopTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = mobile ? 4 : 8;
   return tex;
 }
 
 /** Side of the cake: blue gradient + hand-painted white whale fins/waves. */
-function paintSideTexture(inscription: string): THREE.CanvasTexture {
+function paintSideTexture(inscription: string, mobile: boolean): THREE.CanvasTexture {
   const W = 3200;
   const H = 496; // matches circumference : height ratio so nothing is stretched
-  const { canvas, ctx } = makeCanvas(W, H);
+  const canvasW = mobile ? 2048 : W;
+  const canvasH = mobile ? 318 : H;
+  const { canvas, ctx } = makeCanvas(canvasW, canvasH);
   const rnd = mulberry32(21);
   if (!ctx) return new THREE.CanvasTexture(canvas);
+
+  ctx.scale(canvasW / W, canvasH / H);
 
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#a6bfdc');
@@ -329,7 +341,8 @@ function paintSideTexture(inscription: string): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 14000; i++) {
+  const sideGrainCount = mobile ? 4800 : 14000;
+  for (let i = 0; i < sideGrainCount; i++) {
     ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(20,50,110,0.03)';
     ctx.beginPath();
     ctx.arc(rnd() * W, rnd() * H, 1 + rnd() * 3, 0, Math.PI * 2);
@@ -390,7 +403,8 @@ function paintSideTexture(inscription: string): THREE.CanvasTexture {
   ctx.stroke();
 
   // Floating tiny dots (bubbles)
-  for (let i = 0; i < 520; i++) {
+  const bubbleCount = mobile ? 260 : 520;
+  for (let i = 0; i < bubbleCount; i++) {
     const y = H * (0.45 + rnd() * 0.55);
     const r = 1.2 + rnd() * 2.8;
     ctx.fillStyle = `rgba(255,255,255,${0.5 + rnd() * 0.45})`;
@@ -422,7 +436,7 @@ function paintSideTexture(inscription: string): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = mobile ? 4 : 8;
   return tex;
 }
 
@@ -518,11 +532,14 @@ function Starfish({ position, rotationY = 0 }: { position: [number, number, numb
 /*  Component                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export function BirthdayCake({ litCandles, blowIntensity }: BirthdayCakeProps) {
+export function BirthdayCake({ litCandles, blowIntensity, mobile = false }: BirthdayCakeProps) {
   const { colors, cakeInscription } = birthdayConfig;
 
-  const topTexture = useMemo(() => paintTopTexture(), []);
-  const sideTexture = useMemo(() => paintSideTexture(cakeInscription), [cakeInscription]);
+  const topTexture = useMemo(() => paintTopTexture(mobile), [mobile]);
+  const sideTexture = useMemo(
+    () => paintSideTexture(cakeInscription, mobile),
+    [cakeInscription, mobile]
+  );
 
   useEffect(() => () => topTexture.dispose(), [topTexture]);
   useEffect(() => () => sideTexture.dispose(), [sideTexture]);
@@ -648,6 +665,7 @@ export function BirthdayCake({ litCandles, blowIntensity }: BirthdayCakeProps) {
           color={colors.candleColors[idx % colors.candleColors.length]}
           lit={litCandles[idx] ?? false}
           blowIntensity={blowIntensity}
+          mobile={mobile}
         />
       ))}
     </group>

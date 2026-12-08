@@ -31,14 +31,14 @@ export interface BirthdayConfig {
 }
 
 export const birthdayConfig: BirthdayConfig = {
-  recipientName: 'My Love',
+  recipientName: 'Truc Mee',
   senderName: 'Forever Yours',
   headline: 'Make a Wish',
   subtitle: 'Look at the cake, purse your lips, and blow softly to put out every candle.',
   cakeInscription: 'Happy Birthday',
   candleCount: 5,
   blowDurationSeconds: 1.5,
-  letterTitle: 'Happy Birthday, My Love',
+  letterTitle: 'Happy Birthday, Truc Mee',
   letterParagraphs: [
     'Every year with you feels like my favorite season — warmer, brighter, and full of little moments I never want to forget.',
     'Thank you for bringing so much laughter, kindness, and magic into my days. Tonight is all about celebrating the wonderful person you are.',

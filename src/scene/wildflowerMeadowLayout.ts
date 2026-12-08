@@ -178,8 +178,17 @@ function jitterColor(rng: () => number, c: [number, number, number], amount = 0.
  *  - fine grass blades for ground texture.
  * The returned shape (grass / shrubs / lupines / poppies) is unchanged.
  */
-export function generateMeadowLayout(seed = 9122026): MeadowLayout {
+export interface MeadowLayoutOptions {
+  densityScale?: number;
+}
+
+export function generateMeadowLayout(
+  seed = 9122026,
+  options: MeadowLayoutOptions = {}
+): MeadowLayout {
   const rng = createSeededRandom(seed);
+  const densityScale = THREE.MathUtils.clamp(options.densityScale ?? 1, 0.2, 1);
+  const scaled = (n: number) => Math.max(1, Math.round(n * densityScale));
 
   const grassPalette = [
     '#35601f',
@@ -217,7 +226,7 @@ export function generateMeadowLayout(seed = 9122026): MeadowLayout {
 
   // ---- ground-cover grass -------------------------------------------------------------------
   const grass: GrassPlacement[] = [];
-  const grassCount = 10000;
+  const grassCount = scaled(10000);
   for (let i = 0; i < grassCount; i++) {
     const { x, z, r } = sampleRingPoint(rng, MEADOW_INNER_CLEAR_RADIUS, MEADOW_OUTER_RADIUS, 0.62);
     const y = getMeadowHeight(x, z);
@@ -246,7 +255,7 @@ export function generateMeadowLayout(seed = 9122026): MeadowLayout {
   const shrubs: PlantPlacement[] = [];
   const lupines: PlantPlacement[] = [];
 
-  const moundTarget = 1050;
+  const moundTarget = scaled(1050);
   for (let m = 0; m < moundTarget; m++) {
     const { x: cx, z: cz, r: cr } = sampleRingPoint(
       rng,
@@ -309,7 +318,7 @@ export function generateMeadowLayout(seed = 9122026): MeadowLayout {
   }
 
   // A few free-standing purple sprays so mound edges feel natural rather than cut out
-  const strayTarget = 260;
+  const strayTarget = scaled(260);
   let strayAttempts = 0;
   let strays = 0;
   while (strays < strayTarget && strayAttempts < strayTarget * 6) {
@@ -332,7 +341,7 @@ export function generateMeadowLayout(seed = 9122026): MeadowLayout {
 
   // ---- poppies: tall thin stems above the foliage, orange / yellow / white colour patches ----
   const poppies: PlantPlacement[] = [];
-  const poppyTarget = 9200;
+  const poppyTarget = scaled(9200);
   let poppyAttempts = 0;
   while (poppies.length < poppyTarget && poppyAttempts < poppyTarget * 5) {
     poppyAttempts++;

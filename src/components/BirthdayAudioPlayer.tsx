@@ -6,19 +6,62 @@ interface BirthdayAudioPlayerProps {
 
 export function BirthdayAudioPlayer({ muted }: BirthdayAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const hasStartedRef = useRef(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    void audio.play().catch((error: unknown) => {
-      console.error('Unable to play the birthday song', error);
-    });
+    const tryPlay = () => {
+      if (hasStartedRef.current || mutedRef.current) return;
+      void audio
+        .play()
+        .then(() => {
+          hasStartedRef.current = true;
+          removeUnlockListeners();
+        })
+        .catch(() => {
+          // Mobile browsers block autoplay until the first user gesture.
+        });
+    };
+
+    const onUserGesture = () => {
+      tryPlay();
+    };
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener('pointerdown', onUserGesture);
+      window.removeEventListener('touchstart', onUserGesture);
+      window.removeEventListener('keydown', onUserGesture);
+    };
+
+    window.addEventListener('pointerdown', onUserGesture, { passive: true });
+    window.addEventListener('touchstart', onUserGesture, { passive: true });
+    window.addEventListener('keydown', onUserGesture);
+
+    tryPlay();
+
+    return () => {
+      removeUnlockListeners();
+    };
   }, []);
 
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.muted = muted;
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.muted = muted;
+    if (!muted && !hasStartedRef.current) {
+      void audio
+        .play()
+        .then(() => {
+          hasStartedRef.current = true;
+        })
+        .catch(() => {
+          // Will unlock on next gesture
+        });
     }
   }, [muted]);
 

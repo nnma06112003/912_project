@@ -70,6 +70,13 @@ export function App() {
 
   const activeBg = getBackgroundStyleById(backgroundStyle);
 
+  // Sync mobile browser chrome theme-color with active scene sky/ocean
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    meta.setAttribute('content', backgroundStyle === 'wildflower-meadow' ? '#b5dcf7' : '#2c90b0');
+  }, [backgroundStyle]);
+
   const blowProgressRef = useRef(0);
   const litCandlesRef = useRef<boolean[]>(litCandles);
   const celebratedRef = useRef(false);
@@ -117,11 +124,16 @@ export function App() {
         setIsManualBlowing(false);
       }
     };
+    const onWindowBlur = () => {
+      setIsManualBlowing(false);
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
     };
   }, []);
 
@@ -248,10 +260,6 @@ export function App() {
       {/* Top HUD */}
       <header className="top-bar">
         <div className="title-block">
-          <div className="eyebrow">
-            <Sparkles size={13} />
-            <span>360° Birthday Surprise</span>
-          </div>
           <h1 className="main-heading">
             {birthdayConfig.headline}, <span>{birthdayConfig.recipientName}</span>
           </h1>
@@ -275,7 +283,12 @@ export function App() {
             onClick={handleToggleCamera}
           >
             {detector.cameraStatus === 'ready' ? <Camera size={15} /> : <CameraOff size={15} />}
-            <span>{detector.cameraStatus === 'ready' ? 'Camera CV On' : 'Enable Camera CV'}</span>
+            <span className="label-desktop">
+              {detector.cameraStatus === 'ready' ? 'Camera CV On' : 'Enable Camera CV'}
+            </span>
+            <span className="label-mobile">
+              {detector.cameraStatus === 'ready' ? 'Cam On' : 'Camera'}
+            </span>
           </button>
 
           <button
@@ -285,7 +298,8 @@ export function App() {
             title="Optional microphone wind assist"
           >
             {detector.micAssistEnabled ? <Mic size={15} /> : <MicOff size={15} />}
-            <span>Mic Assist</span>
+            <span className="label-desktop">Mic Assist</span>
+            <span className="label-mobile">Mic</span>
           </button>
 
           <button
@@ -345,15 +359,22 @@ export function App() {
               <button
                 type="button"
                 className={`hold-blow-btn ${isManualBlowing ? 'blowing' : ''}`}
-                onPointerDown={() => {
+                onContextMenu={(e) => e.preventDefault()}
+                onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore if pointer capture is unsupported
+                  }
                   setIsManualBlowing(true);
                 }}
                 onPointerUp={() => setIsManualBlowing(false)}
-                onPointerLeave={() => setIsManualBlowing(false)}
                 onPointerCancel={() => setIsManualBlowing(false)}
+                onLostPointerCapture={() => setIsManualBlowing(false)}
               >
                 <Wind size={15} />
-                <span>Hold Space or Press & Hold to Blow</span>
+                <span className="label-desktop">Hold Space or Press & Hold to Blow</span>
+                <span className="label-mobile">Press & Hold to Blow</span>
               </button>
             ) : (
               <button type="button" className="hold-blow-btn" onClick={handleRelight}>
@@ -364,7 +385,10 @@ export function App() {
           </div>
 
           <div className="hint-caption">
-            <span>Drag anywhere to spin 360° • Scroll or pinch to zoom</span>
+            <span className="label-desktop">
+              Drag anywhere to spin 360° • Scroll or pinch to zoom
+            </span>
+            <span className="label-mobile">Drag to spin 360° • Pinch to zoom</span>
           </div>
         </div>
 

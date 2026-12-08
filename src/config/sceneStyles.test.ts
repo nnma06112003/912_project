@@ -47,10 +47,15 @@ describe('sceneStyles', () => {
       expect(bg.lighting.keyIntensity[1]).toBeGreaterThan(bg.lighting.keyIntensity[0]);
       expect(bg.lighting.rimIntensity[1]).toBeGreaterThan(bg.lighting.rimIntensity[0]);
       if (bg.fogRange) {
+        expect(bg.fogColor).toBeTruthy();
         expect(bg.fogRange[1]).toBeGreaterThan(bg.fogRange[0]);
       }
       expect(getBackgroundStyleById(bg.id)).toEqual(bg);
     }
+
+    expect(getBackgroundStyleById('wildflower-meadow').fogColor).toBeUndefined();
+    expect(getBackgroundStyleById('wildflower-meadow').fogRange).toBeUndefined();
+    expect(getBackgroundStyleById('coral-reef').fogRange).toBeDefined();
   });
 
   it('rejects unknown style IDs and falls back cleanly', () => {

@@ -23,11 +23,14 @@ body,
 #root {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 50% 42%, #29162b 0%, #130b14 68%, #0a050b 100%);
   color: var(--cream);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
@@ -37,10 +40,20 @@ button {
   border: none;
   background: none;
   color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.label-mobile {
+  display: none;
+}
+
+.label-desktop {
+  display: inline;
 }
 
 .app-shell {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -57,13 +70,26 @@ button {
   --glass-border: rgba(255, 236, 240, 0.24);
 }
 
+.app-shell.light-theme .top-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(240, 248, 255, 0.76) 0%,
+    rgba(240, 248, 255, 0.38) 68%,
+    rgba(240, 248, 255, 0) 100%
+  );
+}
+
 .app-shell.light-theme .main-heading {
-  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.65);
+  text-shadow: 0 1px 16px rgba(255, 255, 255, 0.92), 0 0 8px rgba(255, 255, 255, 0.85);
+}
+
+.app-shell.light-theme .main-heading span {
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.95), 0 0 8px rgba(255, 255, 255, 0.9);
 }
 
 .app-shell.light-theme .subtitle {
   font-weight: 500;
-  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.92), 0 0 6px rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.96), 0 0 8px rgba(255, 255, 255, 0.92);
 }
 
 .app-shell.light-theme .pill-btn.active {
@@ -76,6 +102,7 @@ button {
   position: absolute;
   inset: 0;
   z-index: 1;
+  touch-action: none;
 }
 
 /* Top HUD */
@@ -168,10 +195,20 @@ button {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 
-.pill-btn:hover {
-  transform: translateY(-1px);
-  background: rgba(45, 24, 50, 0.8);
-  border-color: rgba(247, 184, 198, 0.45);
+@media (hover: hover) and (pointer: fine) {
+  .pill-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(45, 24, 50, 0.8);
+    border-color: rgba(247, 184, 198, 0.45);
+  }
+
+  .pill-btn.primary-glow:hover {
+    background: linear-gradient(135deg, #ee7c98, #f5adbf);
+  }
+}
+
+.pill-btn:active {
+  transform: scale(0.97);
 }
 
 .pill-btn.active {
@@ -183,10 +220,6 @@ button {
   background: linear-gradient(135deg, #e56f8c, #f09bb0);
   color: #1f0d19;
   border-color: rgba(255, 255, 255, 0.35);
-}
-
-.pill-btn.primary-glow:hover {
-  background: linear-gradient(135deg, #ee7c98, #f5adbf);
 }
 
 /* Bottom HUD */
@@ -223,6 +256,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -232,6 +266,8 @@ button {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .progress-track {
@@ -272,10 +308,15 @@ button {
   font-weight: 600;
   color: var(--cream);
   transition: background 0.15s ease, transform 0.12s ease;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: none;
 }
 
-.hold-blow-btn:hover {
-  background: rgba(247, 184, 198, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  .hold-blow-btn:hover {
+    background: rgba(247, 184, 198, 0.2);
+  }
 }
 
 .hold-blow-btn.blowing {
@@ -364,6 +405,7 @@ button {
 }
 
 .pip-placeholder {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
@@ -375,6 +417,19 @@ button {
   text-align: center;
   font-size: 12px;
   color: rgba(255, 246, 236, 0.72);
+}
+
+.pip-dismiss-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 246, 236, 0.85);
 }
 
 /* Birthday Letter Modal */
@@ -395,6 +450,10 @@ button {
   position: relative;
   width: 100%;
   max-width: 520px;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 36px 34px 30px;
   border-radius: 26px;
   background: linear-gradient(160deg, rgba(44, 24, 46, 0.94), rgba(24, 13, 28, 0.96));
@@ -459,6 +518,12 @@ button {
   justify-content: space-between;
   align-items: flex-end;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+.letter-actions {
+  display: flex;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -755,14 +820,48 @@ button {
 }
 
 @media (max-width: 720px) {
+  .label-desktop {
+    display: none;
+  }
+
+  .label-mobile {
+    display: inline;
+  }
+
   .top-bar {
-    padding: 16px;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px
+      max(14px, env(safe-area-inset-left));
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
+  }
+
+  .eyebrow {
+    font-size: 10.5px;
+    padding: 4px 10px;
+    margin-bottom: 6px;
+  }
+
+  .main-heading {
+    font-size: clamp(1.5rem, 6.5vw, 2.2rem);
+  }
+
+  .subtitle {
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.38;
   }
 
   .controls-cluster {
     justify-content: flex-start;
+    gap: 7px;
+  }
+
+  .controls-cluster .pill-btn {
+    padding: 8px 12px;
+    min-height: 38px;
+    font-size: 12px;
+    gap: 6px;
   }
 
   .style-switcher-anchor {
@@ -772,27 +871,181 @@ button {
   .style-panel {
     position: fixed;
     top: auto;
-    left: 14px;
-    right: 14px;
-    bottom: 14px;
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
     width: auto;
-    max-height: 62vh;
+    max-width: none;
+    max-height: 64dvh;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bg-option-chip {
+    padding: 8px 8px;
+    gap: 6px;
+  }
+
+  .bg-option-name {
+    white-space: normal;
+    line-height: 1.2;
+    overflow: visible;
+    text-overflow: unset;
   }
 
   .bottom-bar {
-    padding: 16px;
+    padding: 10px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
     flex-direction: column-reverse;
     align-items: stretch;
+    gap: 10px;
   }
 
   .blow-hud {
     max-width: none;
     min-width: 0;
+    padding: 12px 14px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+
+  .hold-blow-btn {
+    min-height: 46px;
+    font-size: 13px;
+  }
+
+  .hint-caption {
+    justify-content: center;
+    font-size: 11px;
+  }
+
+  .pip-wrapper.pip-idle {
+    display: none;
   }
 
   .pip-wrapper {
-    width: 156px;
+    width: 112px;
+    padding: 4px;
+    border-radius: 16px;
     align-self: flex-end;
   }
 
+  .pip-wrapper.pip-error {
+    width: 210px;
+  }
+
+  .pip-video-box {
+    aspect-ratio: 3 / 4;
+    border-radius: 12px;
+  }
+
+  .pip-wrapper.pip-error .pip-video-box {
+    aspect-ratio: auto;
+    min-height: 118px;
+  }
+
+  .pip-overlay-badge {
+    left: 5px;
+    right: 5px;
+    bottom: 5px;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 720px) and (max-height: 680px) {
+  .subtitle {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .letter-card {
+    padding: 24px 18px 20px;
+    border-radius: 22px;
+  }
+
+  .letter-title {
+    font-size: 1.6rem;
+    margin-bottom: 12px;
+  }
+
+  .letter-body {
+    font-size: 14px;
+    line-height: 1.62;
+    gap: 10px;
+  }
+
+  .letter-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+  }
+
+  .letter-actions {
+    width: 100%;
+  }
+
+  .letter-actions .pill-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .top-bar {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 10px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
+  }
+
+  .eyebrow,
+  .subtitle {
+    display: none;
+  }
+
+  .main-heading {
+    font-size: 1.45rem;
+  }
+
+  .controls-cluster {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .controls-cluster .pill-btn {
+    padding: 6px 10px;
+    min-height: 34px;
+    font-size: 11.5px;
+  }
+
+  .bottom-bar {
+    flex-direction: row;
+    align-items: flex-end;
+    padding: 8px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .blow-hud {
+    max-width: 310px;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .blow-hud-header {
+    font-size: 12px;
+  }
+
+  .hold-blow-btn {
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .pip-wrapper {
+    width: 118px;
+  }
+
+  .pip-video-box {
+    aspect-ratio: 4 / 3;
+  }
 }

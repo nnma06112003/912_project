@@ -114,8 +114,17 @@ function pick<T>(rng: () => number, items: readonly T[]): T {
   return items[Math.floor(rng() * items.length)];
 }
 
-export function generateCoralReefLayout(seed = 20260912): CoralReefLayout {
+export interface CoralReefLayoutOptions {
+  densityScale?: number;
+}
+
+export function generateCoralReefLayout(
+  seed = 20260912,
+  options: CoralReefLayoutOptions = {}
+): CoralReefLayout {
   const rng = createSeededRandom(seed);
+  const densityScale = THREE.MathUtils.clamp(options.densityScale ?? 1, 0.2, 1);
+  const scaled = (n: number) => Math.max(1, Math.round(n * densityScale));
 
   const staghornPalette = ['#ede6d6', '#f5efe2', '#dfd2ba', '#cce0d6', '#e6dcd0'].map(srgbToLinear);
   const cauliflowerPalette = ['#fb7185', '#f472b6', '#fda4af', '#f9a8d4', '#ff7b94'].map(srgbToLinear);
@@ -170,13 +179,14 @@ export function generateCoralReefLayout(seed = 20260912): CoralReefLayout {
     return list;
   };
 
-  const staghorn = makeCoralList(430, staghornPalette, 0.75, 1.38);
-  const cauliflower = makeCoralList(460, cauliflowerPalette, 0.72, 1.35, 1);
-  const acropora = makeCoralList(520, acroporaPalette, 0.72, 1.35);
-  const vase = makeCoralList(140, vasePalette, 0.85, 1.42, -1);
+  const staghorn = makeCoralList(scaled(430), staghornPalette, 0.75, 1.38);
+  const cauliflower = makeCoralList(scaled(460), cauliflowerPalette, 0.72, 1.35, 1);
+  const acropora = makeCoralList(scaled(520), acroporaPalette, 0.72, 1.35);
+  const vase = makeCoralList(scaled(140), vasePalette, 0.85, 1.42, -1);
 
   const seagrass: CoralPlacement[] = [];
-  for (let i = 0; i < 900; i++) {
+  const seagrassTarget = scaled(900);
+  for (let i = 0; i < seagrassTarget; i++) {
     const r =
       REEF_TABLETOP_RADIUS +
       0.1 +
@@ -210,7 +220,7 @@ export function generateCoralReefLayout(seed = 20260912): CoralReefLayout {
     { cx: 4.5, cz: 2.0, rx: 1.7, rz: 2.0, by: 0.2 },
   ];
 
-  const fishCount = 48;
+  const fishCount = scaled(48);
   for (let i = 0; i < fishCount; i++) {
     const school = schoolCenters[i % schoolCenters.length];
     fish.push({

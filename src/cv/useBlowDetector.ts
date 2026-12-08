@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import { birthdayConfig } from '../config/birthdayConfig';
+import { detectIsMobileDevice } from '../utils/deviceProfile';
 import { evaluateBlowFrame, type BlowEvaluationResult } from './blowScoring';
 
 export type CameraStatus =
@@ -41,6 +42,7 @@ export function useBlowDetector(): BlowDetectorState {
   const smoothedScoreRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
   const lastUiSyncRef = useRef(0);
+  const lastDetectMsRef = useRef(0);
 
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -126,13 +128,23 @@ export function useBlowDetector(): BlowDetectorState {
       cancelAnimationFrame(rafRef.current);
     }
 
+    const isMobile = detectIsMobileDevice();
+    const minDetectIntervalMs = isMobile ? 50 : 0;
+
     const tick = (nowMs: number) => {
       const video = videoRef.current;
       const landmarker = landmarkerRef.current;
 
-      if (video && landmarker && video.readyState >= 2) {
+      if (
+        video &&
+        landmarker &&
+        !document.hidden &&
+        video.readyState >= 2 &&
+        nowMs - lastDetectMsRef.current >= minDetectIntervalMs
+      ) {
         if (video.currentTime !== lastVideoTimeRef.current) {
           lastVideoTimeRef.current = video.currentTime;
+          lastDetectMsRef.current = nowMs;
           const result = landmarker.detectForVideo(video, performance.now());
           const landmarks = result.faceLandmarks?.[0];
           const blendshapes = result.faceBlendshapes?.[0]?.categories;
@@ -210,20 +222,27 @@ export function useBlowDetector(): BlowDetectorState {
     if (cameraStatus === 'initializing' || cameraStatus === 'ready') return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraStatus('error');
-      setErrorMessage('Camera API is unavailable in this browser context.');
+      const needsHttps = typeof window !== 'undefined' && window.isSecureContext === false;
+      setErrorMessage(
+        needsHttps
+          ? 'Camera requires HTTPS on mobile browsers. Hold the Blow button instead!'
+          : 'Camera API is unavailable in this browser context.'
+      );
       return;
     }
 
     setCameraStatus('initializing');
     setErrorMessage(null);
 
+    const isMobile = detectIsMobileDevice();
+
     try {
       const [stream] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
+            width: { ideal: isMobile ? 480 : 640 },
+            height: { ideal: isMobile ? 360 : 480 },
           },
           audio: false,
         }),
@@ -281,6 +300,9 @@ export function useBlowDetector(): BlowDetectorState {
       }
 
       const audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;

@@ -6,6 +6,7 @@ import { Candle } from './Candle';
 interface BirthdayCakeProps {
   litCandles: boolean[];
   blowIntensity: number;
+  mobile?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -516,7 +517,7 @@ function GlassStand() {
 /* Main component                                                      */
 /* ------------------------------------------------------------------ */
 
-export function BirthdayCake({ litCandles, blowIntensity }: BirthdayCakeProps) {
+export function BirthdayCake({ litCandles, blowIntensity, mobile = false }: BirthdayCakeProps) {
   const { colors } = birthdayConfig;
 
   const clothTexture = useMemo(() => createTableclothTexture(), []);
@@ -559,6 +560,7 @@ export function BirthdayCake({ litCandles, blowIntensity }: BirthdayCakeProps) {
           color={colors.candleColors[idx % colors.candleColors.length]}
           lit={litCandles[idx] ?? false}
           blowIntensity={blowIntensity}
+          mobile={mobile}
         />
       ))}
     </group>
