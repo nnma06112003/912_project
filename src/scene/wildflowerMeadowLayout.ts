@@ -100,7 +100,8 @@ export function getMeadowHeight(x: number, z: number): number {
   }
 
   const slopeT = smoothstep(MEADOW_TABLETOP_RADIUS, MEADOW_TERRAIN_RADIUS, r);
-  const bowlLift = Math.pow(slopeT, 1.35) * 2.35;
+  // Steeper than before so the flowering hillside fills the frame like the reference photo
+  const bowlLift = Math.pow(slopeT, 1.2) * 7.0;
 
   const hillMask = smoothstep(MEADOW_TABLETOP_RADIUS, 10.5, r);
   const rollingHills =
@@ -120,20 +121,20 @@ export function getLupineDriftMask(x: number, z: number): number {
   return THREE.MathUtils.clamp(bandNoise * 0.68 + wave * 0.42, 0, 1);
 }
 
-/** Ground vertex color blending sunlit chartreuse, rich grass green, and mossy pockets. */
+/** Ground vertex color: deep shaded green pockets under foliage, sunlit chartreuse on the crowns. */
 export function getMeadowGroundColor(x: number, z: number, out = new THREE.Color()): THREE.Color {
   const n1 = fbm2D(x * 0.19 + 3.1, z * 0.19 + 8.7, 3);
   const n2 = fbm2D(x * 0.45 - 5.2, z * 0.45 + 2.4, 2);
   const lupineTint = smoothstep(0.56, 0.85, getLupineDriftMask(x, z));
 
-  const deepMoss = new THREE.Color('#345e1c');
-  const lushGreen = new THREE.Color('#5a8f2f');
-  const sunlitGreen = new THREE.Color('#86bb47');
-  const lavenderShadow = new THREE.Color('#5c637a');
+  const deepShade = new THREE.Color('#23421a');
+  const leafGreen = new THREE.Color('#44692a');
+  const sunlitGreen = new THREE.Color('#6f9238');
+  const violetShade = new THREE.Color('#3d4470');
 
-  out.copy(deepMoss).lerp(lushGreen, smoothstep(0.24, 0.62, n1));
-  out.lerp(sunlitGreen, smoothstep(0.54, 0.88, n1 * 0.65 + n2 * 0.35) * 0.72);
-  out.lerp(lavenderShadow, lupineTint * 0.16);
+  out.copy(deepShade).lerp(leafGreen, smoothstep(0.22, 0.6, n1));
+  out.lerp(sunlitGreen, smoothstep(0.52, 0.9, n1 * 0.6 + n2 * 0.4) * 0.7);
+  out.lerp(violetShade, lupineTint * 0.14);
   return out;
 }
 
@@ -162,69 +163,72 @@ function sampleRingPoint(
   };
 }
 
+/** Per-instance brightness jitter in linear space so neighbouring blooms never look stamped. */
+function jitterColor(rng: () => number, c: [number, number, number], amount = 0.1): [number, number, number] {
+  const k = 1 - amount + rng() * amount * 2;
+  return [c[0] * k, c[1] * k, c[2] * k];
+}
+
+/**
+ * Builds the meadow to match the reference photograph:
+ *  - leafy green mounds scattered over the slope, with periwinkle flower colonies
+ *    perched on those mounds inside sweeping drifts (`lupines` = purple flower sprays),
+ *  - Iceland-poppy-like blooms (orange / golden yellow / creamy white) standing tall above the
+ *    foliage on thin stems, grouped in colour patches,
+ *  - fine grass blades for ground texture.
+ * The returned shape (grass / shrubs / lupines / poppies) is unchanged.
+ */
 export function generateMeadowLayout(seed = 9122026): MeadowLayout {
   const rng = createSeededRandom(seed);
 
   const grassPalette = [
-    '#4f8326',
-    '#629a32',
-    '#74ae3d',
-    '#88be4c',
-    '#9bce5b',
-    '#3f6d1e',
+    '#35601f',
+    '#47762a',
+    '#5c8d30',
+    '#74a43a',
+    '#8dba47',
+    '#a5cb55',
   ].map(srgbToLinearArray);
 
+  // Leafy mounds: dark understory greens through sunlit chartreuse
   const shrubPalette = [
-    '#38661b',
-    '#487a24',
-    '#578e2d',
-    '#6ba339',
+    '#23501a',
+    '#2f6120',
+    '#3f762a',
+    '#548c31',
+    '#6ca03b',
+    '#86b647',
   ].map(srgbToLinearArray);
 
-  const lupinePalette = [
-    '#7277d8',
-    '#858ae3',
-    '#999eed',
-    '#6266c4',
-    '#8c7ae0',
-    '#a4a8f2',
+  // Periwinkle / blue-violet florets seen in the photo
+  const violetPalette = [
+    '#8c85cf',
+    '#9b94db',
+    '#7f7ac6',
+    '#a9a1e0',
+    '#7a82cb',
+    '#b5aee6',
+    '#9283cf',
   ].map(srgbToLinearArray);
 
-  const orangePoppyPalette = [
-    '#f97316',
-    '#fb923c',
-    '#ea580c',
-    '#f59e0b',
-    '#ff7b24',
-  ].map(srgbToLinearArray);
+  const orangePoppyPalette = ['#ff6a0d', '#f7500f', '#ff8a1a', '#ff7a00', '#ec4a0c'].map(srgbToLinearArray);
+  const yellowPoppyPalette = ['#ffc300', '#ffd21a', '#f6b800', '#ffdd33', '#ffb90f'].map(srgbToLinearArray);
+  const whitePoppyPalette = ['#ffffff', '#f7f4ea', '#fff9de', '#eeebe0'].map(srgbToLinearArray);
 
-  const yellowPoppyPalette = [
-    '#facc15',
-    '#fde047',
-    '#eab308',
-    '#fef08a',
-  ].map(srgbToLinearArray);
-
-  const whitePoppyPalette = [
-    '#fffdf7',
-    '#faf4e4',
-    '#fef9c3',
-    '#f6f1e1',
-  ].map(srgbToLinearArray);
-
+  // ---- ground-cover grass -------------------------------------------------------------------
   const grass: GrassPlacement[] = [];
-  const grassCount = 14500;
+  const grassCount = 10000;
   for (let i = 0; i < grassCount; i++) {
-    const { x, z, r } = sampleRingPoint(rng, MEADOW_INNER_CLEAR_RADIUS, MEADOW_OUTER_RADIUS, 0.72);
+    const { x, z, r } = sampleRingPoint(rng, MEADOW_INNER_CLEAR_RADIUS, MEADOW_OUTER_RADIUS, 0.62);
     const y = getMeadowHeight(x, z);
     const inTableClearZone = r < MEADOW_TABLETOP_RADIUS;
     // Keep inner-ring grass strictly below the lowest tabletop (y = -0.89)
     const scaleY = inTableClearZone
       ? 0.2 + rng() * 0.14
-      : 0.36 + rng() * 0.34 + smoothstep(8, 22, r) * 0.22;
+      : 0.3 + rng() * 0.3 + smoothstep(8, 22, r) * 0.18;
     const scaleXZ = inTableClearZone
       ? 0.8 + rng() * 0.35
-      : 1.05 + rng() * 0.65 + smoothstep(10, 24, r) * 0.5;
+      : 0.8 + rng() * 0.5 + smoothstep(10, 24, r) * 0.45;
 
     grass.push({
       x,
@@ -238,80 +242,130 @@ export function generateMeadowLayout(seed = 9122026): MeadowLayout {
     });
   }
 
+  // ---- leafy mounds with perched purple colonies --------------------------------------------
   const shrubs: PlantPlacement[] = [];
-  const shrubTarget = 640;
-  let shrubAttempts = 0;
-  while (shrubs.length < shrubTarget && shrubAttempts < shrubTarget * 4) {
-    shrubAttempts++;
-    const { x, z, r } = sampleRingPoint(rng, MEADOW_TABLETOP_RADIUS + 0.12, MEADOW_OUTER_RADIUS - 0.5, 0.78);
-    const pocket = fbm2D(x * 0.28 - 3.4, z * 0.28 + 9.2, 2);
-    if (rng() > 0.35 + pocket * 0.75) continue;
+  const lupines: PlantPlacement[] = [];
 
-    const y = getMeadowHeight(x, z);
-    shrubs.push({
-      x,
-      y,
-      z,
-      yaw: rng() * Math.PI * 2,
-      scale: 0.75 + rng() * 0.7 + smoothstep(10, 23, r) * 0.45,
-      stemHeight: 1,
-      phase: rng() * Math.PI * 2,
-      color: pickPalette(rng, shrubPalette),
-    });
+  const moundTarget = 1050;
+  for (let m = 0; m < moundTarget; m++) {
+    const { x: cx, z: cz, r: cr } = sampleRingPoint(
+      rng,
+      MEADOW_TABLETOP_RADIUS + 0.35,
+      MEADOW_OUTER_RADIUS - 0.8,
+      0.52
+    );
+    const drift = getLupineDriftMask(cx, cz);
+    const farBoost = 0.85 + smoothstep(9, 23, cr) * 0.6;
+    const R = (0.7 + rng() * 1.0) * farBoost;
+    const purpleChance = 0.04 + smoothstep(0.42, 0.72, drift) * 0.8;
+    const isPurple = rng() < purpleChance;
+
+    const domeH = R * 0.2;
+    const tuftCount = Math.round(4 + R * R * 6.5);
+    for (let t = 0; t < tuftCount; t++) {
+      const a = rng() * Math.PI * 2;
+      const d = Math.sqrt(rng()) * R;
+      const x = cx + Math.cos(a) * d;
+      const z = cz + Math.sin(a) * d;
+      const rr = Math.hypot(x, z);
+      if (rr < MEADOW_TABLETOP_RADIUS + 0.12 || rr > MEADOW_OUTER_RADIUS - 0.3) continue;
+      const k = d / R;
+      const lift = domeH * (1 - k * k);
+      shrubs.push({
+        x,
+        y: getMeadowHeight(x, z) + lift,
+        z,
+        yaw: rng() * Math.PI * 2,
+        scale: (0.7 + rng() * 0.5) * (1 - 0.2 * k) * farBoost,
+        stemHeight: 0.85 + rng() * 0.3,
+        phase: rng() * Math.PI * 2,
+        color: jitterColor(rng, pickPalette(rng, shrubPalette), 0.06),
+      });
+    }
+
+    if (isPurple) {
+      const sprayCount = Math.round(2 + R * R * 7.5);
+      for (let s = 0; s < sprayCount; s++) {
+        const a = rng() * Math.PI * 2;
+        const d = Math.pow(rng(), 0.7) * R * 0.95;
+        const x = cx + Math.cos(a) * d;
+        const z = cz + Math.sin(a) * d;
+        const rr = Math.hypot(x, z);
+        if (rr < MEADOW_TABLETOP_RADIUS + 0.15 || rr > MEADOW_OUTER_RADIUS - 0.3) continue;
+        const k = d / R;
+        const lift = domeH * (1 - k * k) * 0.8;
+        lupines.push({
+          x,
+          y: getMeadowHeight(x, z) + lift,
+          z,
+          yaw: rng() * Math.PI * 2,
+          scale: (0.9 + rng() * 0.5) * farBoost,
+          stemHeight: 0.8 + rng() * 0.45,
+          phase: rng() * Math.PI * 2,
+          color: jitterColor(rng, pickPalette(rng, violetPalette), 0.07),
+        });
+      }
+    }
   }
 
-  const lupines: PlantPlacement[] = [];
-  const lupineTarget = 2400;
-  let lupineAttempts = 0;
-  while (lupines.length < lupineTarget && lupineAttempts < lupineTarget * 5) {
-    lupineAttempts++;
-    const { x, z, r } = sampleRingPoint(rng, MEADOW_TABLETOP_RADIUS + 0.15, MEADOW_OUTER_RADIUS - 0.4, 0.76);
+  // A few free-standing purple sprays so mound edges feel natural rather than cut out
+  const strayTarget = 260;
+  let strayAttempts = 0;
+  let strays = 0;
+  while (strays < strayTarget && strayAttempts < strayTarget * 6) {
+    strayAttempts++;
+    const { x, z, r } = sampleRingPoint(rng, MEADOW_TABLETOP_RADIUS + 0.15, MEADOW_OUTER_RADIUS - 0.4, 0.6);
     const drift = getLupineDriftMask(x, z);
-    // Concentrate purple lupines in organic sweeping drifts, matching the reference photo
-    if (drift < 0.42 && rng() > 0.14) continue;
-    if (rng() > 0.28 + drift * 0.82) continue;
-
-    const y = getMeadowHeight(x, z);
+    if (rng() > 0.1 + drift * 0.9) continue;
+    strays++;
     lupines.push({
       x,
-      y,
+      y: getMeadowHeight(x, z),
       z,
       yaw: rng() * Math.PI * 2,
-      scale: 0.88 + rng() * 0.55 + smoothstep(10, 23, r) * 0.45,
-      stemHeight: 0.78 + rng() * 0.42,
+      scale: 0.85 + rng() * 0.5 + smoothstep(10, 23, r) * 0.4,
+      stemHeight: 0.75 + rng() * 0.4,
       phase: rng() * Math.PI * 2,
-      color: pickPalette(rng, lupinePalette),
+      color: jitterColor(rng, pickPalette(rng, violetPalette), 0.07),
     });
   }
 
+  // ---- poppies: tall thin stems above the foliage, orange / yellow / white colour patches ----
   const poppies: PlantPlacement[] = [];
-  const poppyTarget = 3800;
+  const poppyTarget = 9200;
   let poppyAttempts = 0;
-  while (poppies.length < poppyTarget && poppyAttempts < poppyTarget * 4) {
+  while (poppies.length < poppyTarget && poppyAttempts < poppyTarget * 5) {
     poppyAttempts++;
-    const { x, z, r } = sampleRingPoint(rng, MEADOW_TABLETOP_RADIUS + 0.05, MEADOW_OUTER_RADIUS - 0.3, 0.74);
+    const { x, z, r } = sampleRingPoint(rng, MEADOW_TABLETOP_RADIUS + 0.05, MEADOW_OUTER_RADIUS - 0.3, 0.58);
     const drift = getLupineDriftMask(x, z);
-    // Slightly favor open sunny areas around lupine drifts, while still mingling naturally
-    if (drift > 0.78 && rng() > 0.45) continue;
+    // Poppies gather in loose swathes (as in the photo) instead of an even sprinkle
+    const swathe = fbm2D(x * 0.17 - 9.0, z * 0.17 + 5.0, 3);
+    if (rng() > 0.1 + 0.95 * smoothstep(0.34, 0.7, swathe)) continue;
+    // ...and sit in the gaps between purple drifts, like the alternating bands in the photo
+    if (rng() < 0.6 * smoothstep(0.55, 0.85, drift)) continue;
 
-    const y = getMeadowHeight(x, z);
+    // Colour patches: orange-dominant, yellow-dominant, with white scattered through everything
+    const patch = fbm2D(x * 0.16 + 31.0, z * 0.16 - 17.0, 3);
     const roll = rng();
-    const color =
-      roll < 0.42
-        ? pickPalette(rng, orangePoppyPalette)
-        : roll < 0.7
-          ? pickPalette(rng, yellowPoppyPalette)
-          : pickPalette(rng, whitePoppyPalette);
+    const whiteChance = 0.3 + 0.1 * Math.sin(x * 0.31 + z * 0.17);
+    let color: [number, number, number];
+    if (roll < whiteChance) {
+      color = pickPalette(rng, whitePoppyPalette);
+    } else if (patch + (rng() - 0.5) * 0.3 < 0.48) {
+      color = pickPalette(rng, orangePoppyPalette);
+    } else {
+      color = pickPalette(rng, yellowPoppyPalette);
+    }
 
     poppies.push({
       x,
-      y,
+      y: getMeadowHeight(x, z),
       z,
       yaw: rng() * Math.PI * 2,
-      scale: 0.92 + rng() * 0.58 + smoothstep(11, 24, r) * 0.45,
-      stemHeight: 0.76 + rng() * 0.46,
+      scale: 0.85 + rng() * 0.45 + smoothstep(11, 24, r) * 0.45,
+      stemHeight: 0.6 + rng() * 0.65,
       phase: rng() * Math.PI * 2,
-      color,
+      color: jitterColor(rng, color, 0.04),
     });
   }
 

@@ -56,6 +56,32 @@ function pushTriangle(
   pushVertex(buf, ...c);
 }
 
+type V3 = [number, number, number];
+const vAdd = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vSub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vMul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const vCross = (a: V3, b: V3): V3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const vNorm = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const V_UP: V3 = [0, 1, 0];
+
+/** Convenience wrapper: one lit vertex tuple for pushTriangle. */
+function vert(
+  p: V3,
+  n: V3,
+  bend: number,
+  part: number,
+  tip: number
+): [number, number, number, number, number, number, number, number, number] {
+  return [p[0], p[1], p[2], n[0], n[1], n[2], bend, part, tip];
+}
+
 function finalizeGeometry(buf: GeometryPart): THREE.BufferGeometry {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.Float32BufferAttribute(buf.positions, 3));
@@ -71,7 +97,7 @@ function finalizeGeometry(buf: GeometryPart): THREE.BufferGeometry {
 function createGrassBladeGeometry(): THREE.BufferGeometry {
   const buf = createEmptyParts();
   const segs = 4;
-  const baseWidth = 0.088;
+  const baseWidth = 0.1;
 
   const bladeSpecs = [
     { rotY: 0, archZ: 0.14, offsetX: 0, heightMul: 1.0 },
@@ -134,52 +160,45 @@ function createGrassBladeGeometry(): THREE.BufferGeometry {
   return finalizeGeometry(buf);
 }
 
-/** Multi-leaf outward-arching shrub tuft for lush green foliage pockets. */
+/**
+ * Leafy understory tuft. Thirteen broad pointed leaves fan out from the root in three rings
+ * (upright centre, spreading middle, drooping skirt). Placed in overlapping clusters, they build the
+ * dark-shadowed, sunlit-on-top foliage mounds that the flowers sit on in the reference photo.
+ */
 function createShrubTuftGeometry(): THREE.BufferGeometry {
   const buf = createEmptyParts();
-  const leafCount = 7;
+  const rng = createSeededRandom(4242);
+  const leafCount = 9;
 
   for (let i = 0; i < leafCount; i++) {
-    const yaw = (i / leafCount) * Math.PI * 2 + (i % 2) * 0.24;
-    const pitch = 0.42 + (i % 3) * 0.16;
-    const len = 0.44 + (i % 2) * 0.14;
-    const width = 0.14;
+    const ring = i < 3 ? 0 : i < 6 ? 1 : 2;
+    const yaw = i * 2.39996 + rng() * 0.35;
+    const elev = [1.2, 0.82, 0.46][ring] + (rng() - 0.5) * 0.22;
+    const len = [0.58, 0.54, 0.46][ring] * (0.85 + rng() * 0.3);
+    const wid = len * (0.5 + rng() * 0.14);
+    const droop = 0.08 + ring * 0.1;
 
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    const cosP = Math.cos(pitch);
-    const sinP = Math.sin(pitch);
+    const ce = Math.cos(elev);
+    const d: V3 = [ce * Math.sin(yaw), Math.sin(elev), ce * Math.cos(yaw)];
+    const side = vNorm(vCross(V_UP, d));
 
-    const toWorld = (lx: number, ly: number, lz: number): [number, number, number] => {
-      // Pitch outward along local +Z, then rotate around Y
-      const py = ly * cosP - lz * sinP;
-      const pz = ly * sinP + lz * cosP;
-      return [lx * cosY + pz * sinY, py, -lx * sinY + pz * cosY];
-    };
+    const base: V3 = [d[0] * 0.02, 0, d[2] * 0.02];
+    const mid = vAdd(vAdd(base, vMul(d, len * 0.46)), vMul(V_UP, len * 0.02));
+    const tip = vAdd(vAdd(base, vMul(d, len)), vMul(V_UP, -droop * len));
 
-    const p0 = toWorld(0, 0, 0);
-    const pL = toWorld(-width * 0.5, len * 0.52, 0.03);
-    const pR = toWorld(width * 0.5, len * 0.52, 0.03);
-    const pTip = toWorld(0, len, 0.14);
+    const bl = vSub(base, vMul(side, wid * 0.1));
+    const br = vAdd(base, vMul(side, wid * 0.1));
+    const l1 = vSub(mid, vMul(side, wid * 0.5));
+    const r1 = vAdd(mid, vMul(side, wid * 0.5));
 
-    const n = toWorld(0, 0.55, 0.84);
-    const nLen = Math.hypot(n[0], n[1], n[2]) || 1;
-    const nx = n[0] / nLen;
-    const ny = Math.abs(n[1] / nLen) + 0.3;
-    const nz = n[2] / nLen;
+    // Soft hemispheric normal: leaf normal blended toward up so mounds read as lit domes
+    let n = vNorm(vCross(vSub(r1, bl), vSub(l1, bl)));
+    if (n[1] < 0) n = vMul(n, -1);
+    n = vNorm(vAdd(vMul(n, 0.5), vMul(V_UP, 0.5)));
 
-    pushTriangle(
-      buf,
-      [p0[0], p0[1], p0[2], nx, ny, nz, 0.0, 0, 0.0],
-      [pR[0], pR[1], pR[2], nx, ny, nz, 0.35, 0, 0.5],
-      [pL[0], pL[1], pL[2], nx, ny, nz, 0.35, 0, 0.5]
-    );
-    pushTriangle(
-      buf,
-      [pL[0], pL[1], pL[2], nx, ny, nz, 0.35, 0, 0.5],
-      [pR[0], pR[1], pR[2], nx, ny, nz, 0.35, 0, 0.5],
-      [pTip[0], pTip[1], pTip[2], nx, ny, nz, 0.72, 0, 1.0]
-    );
+    pushTriangle(buf, vert(bl, n, 0.0, 0, 0.0), vert(br, n, 0.0, 0, 0.0), vert(r1, n, 0.34, 0, 0.6));
+    pushTriangle(buf, vert(bl, n, 0.0, 0, 0.0), vert(r1, n, 0.34, 0, 0.6), vert(l1, n, 0.34, 0, 0.6));
+    pushTriangle(buf, vert(l1, n, 0.34, 0, 0.6), vert(r1, n, 0.34, 0, 0.6), vert(tip, n, 0.7, 0, 1.0));
   }
 
   return finalizeGeometry(buf);
@@ -228,127 +247,181 @@ function addPrismSegment(
   }
 }
 
-/** Purple lupine / wild sage flower spike with green stem and spiraled florets. */
-function createLupineSpikeGeometry(): THREE.BufferGeometry {
+/**
+ * Periwinkle flower spray (the `lupines` instances): a wiry stem that forks into a loose cloud of tiny
+ * violet florets, like the blue-violet colonies in the photo. Each floret is a small tilted diamond whose
+ * brightness varies, which gives the speckled, glittering texture of the real thing.
+ */
+function createPurpleSprayGeometry(): THREE.BufferGeometry {
   const buf = createEmptyParts();
+  const rng = createSeededRandom(777);
 
-  // Slender green stem
-  addPrismSegment(buf, 0, 0, 0, 0.016, 0.01, 0.44, 0.01, 0.013, 0, 0.55, 0, 3);
-  addPrismSegment(buf, 0.01, 0.44, 0.01, 0.013, 0.02, 0.84, 0.02, 0.008, 0.55, 1.0, 0, 3);
+  addPrismSegment(buf, 0, 0, 0, 0.012, 0.01, 0.27, 0.0, 0.01, 0, 0.5, 0, 3);
+  addPrismSegment(buf, 0.01, 0.27, 0.0, 0.01, 0.018, 0.48, 0.008, 0.006, 0.5, 0.9, 0, 3);
 
-  // Spiraled raceme of plump lavender-violet florets
-  const floretCount = 12;
-  for (let i = 0; i < floretCount; i++) {
-    const t = i / (floretCount - 1);
-    const y = 0.30 + t * 0.54;
-    const angle = i * 2.39996; // Golden angle spiral
-    const radial = (1 - t * 0.52) * 0.068;
-    const fx = 0.015 + Math.cos(angle) * radial;
-    const fz = 0.015 + Math.sin(angle) * radial;
-    const fw = (0.082 - t * 0.03) * 1.05;
-    const fh = 0.105 - t * 0.032;
-    const bend = THREE.MathUtils.clamp(y / 0.85, 0, 1);
+  const clusters: { c: V3; n: number; spread: number }[] = [
+    { c: [0.018, 0.5, 0.008], n: 8, spread: 0.065 },
+  ];
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.5708 + rng() * 0.7;
+    const rad = 0.1 + rng() * 0.06;
+    clusters.push({
+      c: [0.012 + Math.cos(a) * rad, 0.37 + rng() * 0.11, Math.sin(a) * rad],
+      n: 4,
+      spread: 0.05,
+    });
+  }
 
-    const nx = Math.cos(angle);
-    const nz = Math.sin(angle);
-    const tx = -nz;
-    const tz = nx;
+  for (let k = 1; k < clusters.length; k++) {
+    // Thin crossed stalk from the main stem out to each side cluster
+    const c = clusters[k].c;
+    const s0: V3 = [0.012, c[1] - 0.15, 0.0];
+    const w = 0.006;
+    const bendHi = Math.min(1, c[1] / 0.55);
+    const bendLo = Math.min(1, s0[1] / 0.55);
+    const stalkN: V3 = [0, 1, 0];
+    for (const e of [[1, 0, 0] as V3, [0, 0, 1] as V3]) {
+      pushTriangle(
+        buf,
+        vert(vSub(s0, vMul(e, w)), stalkN, bendLo, 0, bendLo),
+        vert(vAdd(s0, vMul(e, w)), stalkN, bendLo, 0, bendLo),
+        vert(c, stalkN, bendHi, 0, bendHi)
+      );
+    }
+  }
 
-    // Twin crossed petal diamond per floret for soft volumetric silhouette
-    pushTriangle(
-      buf,
-      [fx - tx * fw, y, fz - tz * fw, nx, 0.5, nz, bend, 1, 0.4],
-      [fx + tx * fw, y, fz + tz * fw, nx, 0.5, nz, bend, 1, 0.4],
-      [fx + nx * fw * 0.45, y + fh, fz + nz * fw * 0.45, nx, 0.8, nz, bend, 1, 1.0]
-    );
-    pushTriangle(
-      buf,
-      [fx - tx * fw, y, fz - tz * fw, nx, 0.3, nz, bend, 1, 0.4],
-      [fx, y - fh * 0.48, fz, nx, -0.2, nz, bend, 1, 0.15],
-      [fx + tx * fw, y, fz + tz * fw, nx, 0.3, nz, bend, 1, 0.4]
-    );
-    pushTriangle(
-      buf,
-      [fx, y - fh * 0.3, fz, tx, 0.4, tz, bend, 1, 0.25],
-      [fx + nx * fw * 0.85, y + fh * 0.2, fz + nz * fw * 0.85, nx, 0.65, nz, bend, 1, 0.85],
-      [fx, y + fh * 0.85, fz, tx, 0.75, tz, bend, 1, 1.0]
-    );
+  for (const cl of clusters) {
+    for (let f = 0; f < cl.n; f++) {
+      const dir = vNorm([rng() - 0.5, (rng() - 0.35) * 0.9, rng() - 0.5]);
+      const p = vAdd(cl.c, vMul(dir, cl.spread * (0.4 + 0.6 * rng())));
+      const n = vNorm(vAdd(dir, vMul(V_UP, 0.6)));
+      const t1 = vNorm(vCross(n, [rng() - 0.5, 1, rng() - 0.5]));
+      const t2 = vCross(n, t1);
+      const r = 0.032 + rng() * 0.014;
+      const a = vAdd(p, vMul(t1, r));
+      const b = vAdd(p, vMul(t2, r * 0.9));
+      const c = vSub(p, vMul(t1, r));
+      const d = vSub(p, vMul(t2, r * 0.9));
+      const bend = Math.min(1, p[1] / 0.55);
+      const tipA = 0.55 + rng() * 0.45;
+      const tipB = 0.2 + rng() * 0.45;
+
+      pushTriangle(buf, vert(a, n, bend, 1, tipA), vert(b, n, bend, 1, tipB), vert(c, n, bend, 1, tipA));
+      pushTriangle(buf, vert(a, n, bend, 1, tipA), vert(c, n, bend, 1, tipA), vert(d, n, bend, 1, tipB));
+    }
   }
 
   return finalizeGeometry(buf);
 }
 
-/** Graceful 5-petal cup poppy / meadow bloom on a slender arching stem. */
+/**
+ * Iceland-poppy bloom: a very thin, tall, pale stem that hooks over at the top and carries a rounded,
+ * glowing cup (five faceted petals) with a hairy green calyx. A second hair-thin stem with a tiny
+ * green bud adds the forest of fine stems visible in the photo.
+ */
 function createPoppyGeometry(): THREE.BufferGeometry {
   const buf = createEmptyParts();
 
-  // Slender green stem curving gently to the bloom head
-  addPrismSegment(buf, 0, 0, 0, 0.013, 0.015, 0.38, 0.01, 0.01, 0, 0.5, 0, 3);
-  addPrismSegment(buf, 0.015, 0.38, 0.01, 0.01, 0.03, 0.72, 0.02, 0.008, 0.5, 0.94, 0, 3);
-
-  const hx = 0.03;
-  const hy = 0.72;
-  const hz = 0.02;
-
-  // 5 cupped rounded-fan petals (fuller sunlit bloom silhouette)
-  const petalCount = 5;
-  for (let i = 0; i < petalCount; i++) {
-    const a0 = (i / petalCount) * Math.PI * 2;
-    const aL = a0 - 0.64;
-    const aR = a0 + 0.64;
-    const rMid = 0.112;
-    const rOuter = 0.175;
-    const cupYMid = 0.038;
-    const cupYOuter = 0.088;
-
-    const pBase: [number, number, number] = [hx, hy, hz];
-    const pMidL: [number, number, number] = [
-      hx + Math.cos(aL) * rMid,
-      hy + cupYMid,
-      hz + Math.sin(aL) * rMid,
-    ];
-    const pMidR: [number, number, number] = [
-      hx + Math.cos(aR) * rMid,
-      hy + cupYMid,
-      hz + Math.sin(aR) * rMid,
-    ];
-    const pTip: [number, number, number] = [
-      hx + Math.cos(a0) * rOuter,
-      hy + cupYOuter,
-      hz + Math.sin(a0) * rOuter,
-    ];
-
-    const nx = Math.cos(a0) * 0.35;
-    const nz = Math.sin(a0) * 0.35;
-    const ny = 0.92;
-
-    pushTriangle(
-      buf,
-      [pBase[0], pBase[1], pBase[2], 0, 1, 0, 0.94, 1, 0.1],
-      [pMidR[0], pMidR[1], pMidR[2], nx, ny, nz, 0.97, 1, 0.65],
-      [pMidL[0], pMidL[1], pMidL[2], nx, ny, nz, 0.97, 1, 0.65]
-    );
-    pushTriangle(
-      buf,
-      [pMidL[0], pMidL[1], pMidL[2], nx, ny, nz, 0.97, 1, 0.65],
-      [pMidR[0], pMidR[1], pMidR[2], nx, ny, nz, 0.97, 1, 0.65],
-      [pTip[0], pTip[1], pTip[2], nx, ny, nz, 1.0, 1, 1.0]
-    );
+  // Stem path: upright, then a gentle hook over to the bloom
+  const stem: { p: V3; r: number; bend: number }[] = [
+    { p: [0, 0, 0], r: 0.0105, bend: 0 },
+    { p: [0.004, 0.3, 0.003], r: 0.0095, bend: 0.33 },
+    { p: [0.014, 0.6, 0.0], r: 0.0085, bend: 0.66 },
+    { p: [0.04, 0.8, 0.0], r: 0.0075, bend: 0.86 },
+    { p: [0.085, 0.87, 0.0], r: 0.0065, bend: 0.95 },
+  ];
+  for (let i = 0; i < stem.length - 1; i++) {
+    const a = stem[i];
+    const b = stem[i + 1];
+    addPrismSegment(buf, a.p[0], a.p[1], a.p[2], a.r, b.p[0], b.p[1], b.p[2], b.r, a.bend, b.bend, 0, 3);
   }
 
-  // Golden-amber stamen center
-  const centerRadius = 0.032;
-  const centerHeight = 0.038;
-  const cSides = 5;
-  for (let i = 0; i < cSides; i++) {
-    const a0 = (i / cSides) * Math.PI * 2;
-    const a1 = ((i + 1) / cSides) * Math.PI * 2;
+  // Bloom frame: axis points outward and slightly down (nodding), u/w span the cross-section
+  const neck = stem[stem.length - 1].p;
+  const axis = vNorm([0.86, -0.5, 0]);
+  const u = vNorm([0.5, 0.86, 0]);
+  const w: V3 = [0, 0, 1];
+  const L = 0.142;
+  const sides = 5;
+
+  const ring = (t: number, r: number, i: number): { p: V3; radial: V3 } => {
+    const phi = ((i % sides) / sides) * Math.PI * 2 + 0.3;
+    const radial = vAdd(vMul(u, Math.cos(phi)), vMul(w, Math.sin(phi)));
+    return { p: vAdd(vAdd(neck, vMul(axis, t * L)), vMul(radial, r)), radial };
+  };
+
+  // [t along bloom axis, radius, aTip brightness]
+  const calyx = { t: 0.14, r: 0.038 };
+  const petals = [
+    { t: 0.14, r: 0.046, tip: 0.18 },
+    { t: 0.45, r: 0.078, tip: 0.55 },
+    { t: 0.8, r: 0.066, tip: 0.92 },
+  ];
+  const apexT = 1.02;
+  const bloomBend = 0.97;
+
+  // Hairy green calyx cone
+  for (let i = 0; i < sides; i++) {
+    const a0 = ring(0, 0.012, i);
+    const a1 = ring(0, 0.012, i + 1);
+    const b0 = ring(calyx.t, calyx.r, i);
+    const b1 = ring(calyx.t, calyx.r, i + 1);
+    const n0 = vNorm(vAdd(b0.radial, vMul(axis, -0.3)));
+    const n1 = vNorm(vAdd(b1.radial, vMul(axis, -0.3)));
+    pushTriangle(buf, vert(a0.p, n0, 0.95, 0, 0.3), vert(a1.p, n1, 0.95, 0, 0.3), vert(b1.p, n1, 0.96, 0, 0.55));
+    pushTriangle(buf, vert(a0.p, n0, 0.95, 0, 0.3), vert(b1.p, n1, 0.96, 0, 0.55), vert(b0.p, n0, 0.96, 0, 0.55));
+  }
+
+  // Rounded petal cup: two bands plus a pinched apex
+  for (let k = 0; k < petals.length - 1; k++) {
+    const A = petals[k];
+    const B = petals[k + 1];
+    const slope = (B.r - A.r) / (L * (B.t - A.t));
+    for (let i = 0; i < sides; i++) {
+      const a0 = ring(A.t, A.r, i);
+      const a1 = ring(A.t, A.r, i + 1);
+      const b0 = ring(B.t, B.r, i);
+      const b1 = ring(B.t, B.r, i + 1);
+      const n0 = vNorm(vSub(a0.radial, vMul(axis, slope)));
+      const n1 = vNorm(vSub(a1.radial, vMul(axis, slope)));
+      pushTriangle(buf, vert(a0.p, n0, bloomBend, 1, A.tip), vert(a1.p, n1, bloomBend, 1, A.tip), vert(b1.p, n1, bloomBend, 1, B.tip));
+      pushTriangle(buf, vert(a0.p, n0, bloomBend, 1, A.tip), vert(b1.p, n1, bloomBend, 1, B.tip), vert(b0.p, n0, bloomBend, 1, B.tip));
+    }
+  }
+  const last = petals[petals.length - 1];
+  const apex = vAdd(neck, vMul(axis, apexT * L));
+  for (let i = 0; i < sides; i++) {
+    const a0 = ring(last.t, last.r, i);
+    const a1 = ring(last.t, last.r, i + 1);
+    const nA = vNorm(vAdd(a0.radial, vMul(axis, 0.9)));
+    const nB = vNorm(vAdd(a1.radial, vMul(axis, 0.9)));
+    pushTriangle(buf, vert(a0.p, nA, bloomBend, 1, last.tip), vert(a1.p, nB, bloomBend, 1, last.tip), vert(apex, axis, 1.0, 1, 1.0));
+  }
+
+  // Hair-thin companion stem with a small unopened green bud
+  const s0: V3 = [0, 0, 0];
+  const s1: V3 = [-0.03, 0.78, 0.012];
+  for (const e of [[1, 0, 0] as V3, [0, 0, 1] as V3]) {
     pushTriangle(
       buf,
-      [hx + Math.cos(a0) * centerRadius, hy + 0.015, hz + Math.sin(a0) * centerRadius, 0, 1, 0, 0.95, 2, 0.4],
-      [hx + Math.cos(a1) * centerRadius, hy + 0.015, hz + Math.sin(a1) * centerRadius, 0, 1, 0, 0.95, 2, 0.4],
-      [hx, hy + centerHeight, hz, 0, 1, 0, 0.96, 2, 1.0]
+      vert(vSub(s0, vMul(e, 0.006)), V_UP, 0, 0, 0),
+      vert(vAdd(s0, vMul(e, 0.006)), V_UP, 0, 0, 0),
+      vert(s1, V_UP, 0.88, 0, 0.88)
     );
+  }
+  const budTop: V3 = vAdd(s1, [-0.004, 0.06, 0]);
+  const budR = 0.017;
+  const budPts: V3[] = [
+    vAdd(s1, [budR, 0.018, 0]),
+    vAdd(s1, [0, 0.018, budR]),
+    vAdd(s1, [-budR, 0.018, 0]),
+    vAdd(s1, [0, 0.018, -budR]),
+  ];
+  for (let i = 0; i < 4; i++) {
+    const a = budPts[i];
+    const b = budPts[(i + 1) % 4];
+    const n = vNorm(vAdd(vAdd(a, b), [0, 0.05, 0]));
+    pushTriangle(buf, vert(a, n, 0.9, 0, 0.7), vert(b, n, 0.9, 0, 0.7), vert(budTop, n, 0.95, 0, 1.0));
   }
 
   return finalizeGeometry(buf);
@@ -388,6 +461,7 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
       varying vec3 vBaseColor;
       varying float vPart;
       varying float vTip;
+      varying float vShade;
 
       #include <fog_pars_vertex>
 
@@ -424,6 +498,11 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
         vPart = aPart;
         vTip = aTip;
 
+        // Broad drifting light/shade patches (hill undulation + mound shadows) as seen in the photo
+        float shadeA = sin(worldBase.x * 0.35 + worldBase.z * 0.21) * sin(worldBase.x * 0.17 - worldBase.z * 0.41);
+        float shadeB = sin(worldBase.x * 0.83 - worldBase.z * 0.57 + aPhase) * 0.5 + 0.5;
+        vShade = 0.64 + 0.36 * smoothstep(-0.5, 0.5, shadeA) - 0.1 * shadeB;
+
         #include <fog_vertex>
       }
     `,
@@ -436,6 +515,7 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
       varying vec3 vBaseColor;
       varying float vPart;
       varying float vTip;
+      varying float vShade;
 
       #include <fog_pars_fragment>
 
@@ -446,11 +526,14 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
         vec3 albedo;
         if (vPart < 0.5) {
           // Green grass / stem / foliage with rich root AO and sunlit tip warmth
-          vec3 stemBase = mix(vBaseColor, vec3(0.11, 0.30, 0.03), uIsFlower);
-          albedo = mix(stemBase * 0.44, stemBase * 1.18 + vec3(0.03, 0.05, 0.0), smoothstep(0.0, 1.0, vTip));
+          // Flower stems are a pale sunlit lime; leaves/grass use their per-instance green
+          vec3 stemBase = mix(vBaseColor, vec3(0.2, 0.4, 0.06), uIsFlower);
+          albedo = mix(stemBase * 0.4, stemBase * 1.25 + vec3(0.04, 0.05, 0.0), smoothstep(0.0, 1.0, vTip));
+          albedo *= vec3(1.18, 1.0, 0.8);
+          albedo = mix(vec3(dot(albedo, vec3(0.3, 0.55, 0.15))), albedo, 0.82);
         } else if (vPart < 1.5) {
           // Flower petals / florets
-          albedo = mix(vBaseColor * 0.82, vBaseColor * 1.14, smoothstep(0.15, 1.0, vTip));
+          albedo = mix(vBaseColor * 0.8, vBaseColor * 1.16, smoothstep(0.15, 1.0, vTip));
         } else {
           // Warm golden-amber stamen center
           albedo = mix(vec3(0.42, 0.22, 0.02), vec3(0.85, 0.56, 0.05), vTip);
@@ -459,10 +542,13 @@ function createPlantWindMaterial(swayStrength: number, isFlower = false): THREE.
         float hemi = n.y * 0.5 + 0.5;
         vec3 ambient = mix(vec3(0.24, 0.36, 0.15), vec3(0.82, 0.88, 0.82), hemi);
         float sunDiff = max(dot(n, uSunDir), 0.0) * 0.72 + 0.28;
-        float translucency = pow(max(dot(-vViewDir, uSunDir), 0.0), 2.4) * (vPart > 0.5 ? 0.30 : 0.20);
+        float translucency = pow(max(dot(-vViewDir, uSunDir), 0.0), 2.4) * (vPart > 0.5 ? 0.42 : 0.22);
 
-        vec3 litColor = albedo * (ambient * 0.58 + vec3(1.0, 0.96, 0.86) * sunDiff * 0.68)
+        vec3 litColor = albedo * (ambient * 0.72 + vec3(1.0, 0.96, 0.82) * sunDiff * 1.05)
           + albedo * vec3(1.0, 0.95, 0.78) * translucency;
+        // Petals glow softly where sunlight shines through them
+        litColor += (vPart > 0.5 && vPart < 1.5) ? albedo * 0.18 * smoothstep(0.4, 1.0, vTip) : vec3(0.0);
+        litColor *= vShade;
 
         gl_FragColor = vec4(litColor, 1.0);
 
@@ -707,7 +793,7 @@ function WindRibbons({ blowIntensity }: { blowIntensity: number }) {
           float endFade = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
           float edgeFade = sin(vUv.y * 3.14159);
 
-          float alpha = pulse * endFade * edgeFade * (0.48 + uBlowBoost * 0.24);
+          float alpha = pulse * endFade * edgeFade * (0.1 + uBlowBoost * 0.5);
           if (alpha < 0.004) discard;
 
           vec3 col = mix(vec3(0.96, 1.0, 0.90), vec3(1.0, 0.99, 0.88), pulse);
@@ -763,7 +849,7 @@ function WindParticles({ blowIntensity }: { blowIntensity: number }) {
     const rng = createSeededRandom(8675309);
 
     // Curved single petal quad
-    const pGeo = new THREE.PlaneGeometry(0.095, 0.064, 2, 1);
+    const pGeo = new THREE.PlaneGeometry(0.07, 0.048, 2, 1);
     const pos = pGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
@@ -911,7 +997,7 @@ function WindParticles({ blowIntensity }: { blowIntensity: number }) {
       <points ref={pollenRef} geometry={pollenGeo} frustumCulled={false}>
         <pointsMaterial
           color="#fff9cf"
-          size={0.048}
+          size={0.034}
           sizeAttenuation
           transparent
           opacity={0.72}
@@ -943,7 +1029,7 @@ export function WildflowerMeadow({ blowIntensity }: WildflowerMeadowProps) {
   } = useMemo(() => {
     const gGeo = createGrassBladeGeometry();
     const sGeo = createShrubTuftGeometry();
-    const lGeo = createLupineSpikeGeometry();
+    const lGeo = createPurpleSprayGeometry();
     const pGeo = createPoppyGeometry();
 
     const gPhases = new Float32Array(layout.grass.length);
