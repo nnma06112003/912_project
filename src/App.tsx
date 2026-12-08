@@ -7,7 +7,6 @@ import {
   Mic,
   MicOff,
   RotateCcw,
-  Sparkles,
   Volume2,
   VolumeX,
   Wind,
